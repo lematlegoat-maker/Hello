@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>c ici — Prototype type Zelda (Ultrahand / Fuse / Recall / Ascend)</title>
+<style>
+  html, body { margin: 0; padding: 0; overflow: hidden; background: #000; font-family: system-ui, sans-serif; }
+  #hud { position: fixed; inset: 0; pointer-events: none; color: #fff; text-shadow: 0 1px 3px #000; }
+  #hearts { position: fixed; top: 14px; left: 16px; font-size: 26px; letter-spacing: 2px; }
+  #weapon { position: fixed; top: 52px; left: 16px; font-size: 15px; }
+  #msg { position: fixed; bottom: 96px; left: 0; right: 0; text-align: center; font-size: 17px; min-height: 22px; }
+  #cross { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); font-size: 20px; color: #fff; opacity: .85; }
+  #help { position: fixed; bottom: 10px; left: 0; right: 0; text-align: center; font-size: 12.5px; opacity: .8; line-height: 1.5; }
+  #overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column;
+             background: rgba(0,0,0,.78); color: #fff; text-align: center; cursor: pointer; }
+  #overlay h1 { font-size: 34px; margin: 0 0 10px; }
+  #overlay p { max-width: 620px; line-height: 1.6; font-size: 15px; }
+</style>
+</head>
+<body>
+<div id="hud">
+  <div id="hearts">❤❤❤❤❤</div>
+  <div id="weapon">Épée : 4 dégâts</div>
+  <div id="cross">+</div>
+  <div id="msg"></div>
+  <div id="help">
+    ZQSD/WASD bouger · Espace sauter · <b>E</b> saisir/lâcher · <b>Clic G</b> souder (objet en main) ou attaquer<br>
+    En main : <b>I/K</b> tangage · <b>J/L</b> lacet · <b>U/O</b> roulis — <b>F</b> fusion (Fuse) · <b>T</b> Rétrospective (Recall) · <b>G</b> Ascend
+  </div>
+</div>
+<div id="overlay">
+  <h1>c ici</h1>
+  <p>Prototype technique inspiré de Tears of the Kingdom.<br>
+     <b>Cliquez pour jouer</b> (la souris sera capturée).<br><br>
+     Attrapez des planches et roues avec <b>E</b>, faites-les pivoter (I/K · J/L · U/O),<br>
+     soudez-les avec un <b>clic gauche</b>, fusionnez un rocher à votre épée avec <b>F</b>,<br>
+     rembobinez le temps avec <b>T</b>, et traversez le plafond de la grotte avec <b>G</b>.</p>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+/* ============================================================
+   Prototype "c ici" — 4 mécaniques type Tears of the Kingdom
+   1. Ultrahand  : saisir / pivoter 3 axes / souder
+   2. Fuse       : fusionner un rocher avec l'épée (+ dégâts)
+   3. Recall     : rembobiner 15 s d'historique des objets
+   4. Ascend     : traverser un plafond détecté au-dessus
+   Physique simplifiée (gravité + sol) suffisante pour la démo.
+   ============================================================ */
+
+// ---------- Scène / rendu ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87c5eb);
+scene.fog = new THREE.Fog(0x87c5eb, 40, 140);
+
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 300);
+
+scene.add(new THREE.HemisphereLight(0xbfe3ff, 0x3a5f2a, 0.9));
+const sun = new THREE.DirectionalLight(0xfff2d8, 1.4);
+sun.position.set(20, 40, 10);
+scene.add(sun);
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// ---------- Monde : sol, rochers, grotte (pour Ascend) ----------
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(160, 160),
+  new THREE.MeshStandardMaterial({ color: 0x4e8c3a })
+);
+ground.rotation.x = -Math.PI / 2;
+scene.add(ground);
+
+// Colliders statiques (AABB) pour le joueur
+const staticBoxes = [];
+function addStaticBox(x, y, z, sx, sy, sz, color) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz),
+    new THREE.MeshStandardMaterial({ color }));
+  m.position.set(x, y + sy / 2, z);
+  scene.add(m);
+  staticBoxes.push({ min: new THREE.Vector3(x - sx/2, y, z - sz/2),
+                     max: new THREE.Vector3(x + sx/2, y + sy, z + sz/2) });
+  return m;
+}
+
+// Rochers décoratifs / obstacles
+addStaticBox(-10, 0, -6, 3, 2.2, 3, 0x8a8f98);
+addStaticBox(6, 0, 8, 2.5, 1.4, 4, 0x8a8f98);
+addStaticBox(-4, 0, -18, 4, 3, 4, 0x8a8f98);
+
+// Grotte : deux piliers + dalle au-dessus = plafond traversable (Ascend)
+const CAVE = { x: 12, z: -8 };
+addStaticBox(CAVE.x - 3.6, 0, CAVE.z, 0.8, 3, 8, 0x6f6a63);
+addStaticBox(CAVE.x + 3.6, 0, CAVE.z, 0.8, 3, 8, 0x6f6a63);
+const slab = addStaticBox(CAVE.x, 3, CAVE.z, 8, 1, 8, 0x77716a); // plafond
+slab.userData.isSlab = true;
+
+// ---------- Objets dynamiques (planches, roues, turbines) ----------
+const dynamics = []; // { mesh, half:Vector3, vel:Vector3, weldRoot:null, weldRel:null, spinning }
+function addDynamic(kind, x, y, z) {
+  let mesh, half;
+  if (kind === 'plank') {
+    mesh = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.16, 0.7),
+      new THREE.MeshStandardMaterial({ color: 0xa9713d }));
+    half = new THREE.Vector3(1.3, 0.08, 0.35);
+  } else if (kind === 'wheel') {
+    mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.22, 20),
+      new THREE.MeshStandardMaterial({ color: 0x5a4632 }));
+    mesh.rotation.z = Math.PI / 2;
+    half = new THREE.Vector3(0.55, 0.55, 0.11);
+  } else { // turbine
+    mesh = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.4, 0.8, 16),
+      new THREE.MeshStandardMaterial({ color: 0x3f7fae }));
+    const blade = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.07, 8, 18),
+      new THREE.MeshStandardMaterial({ color: 0xbfe0f2 }));
+    blade.rotation.y = Math.PI / 2;
+    blade.position.y = 0.45;
+    mesh.add(body, blade);
+    half = new THREE.Vector3(0.4, 0.45, 0.4);
+  }
+  mesh.position.set(x, y + half.y, z);
+  scene.add(mesh);
+  const o = { mesh, half, vel: new THREE.Vector3(), weldRoot: null,
+              weldRel: null, spinning: kind === 'turbine', hist: [], histAcc: 0 };
+  dynamics.push(o);
+  return o;
+}
+
+let rx = -8;
+['plank','plank','plank','wheel','wheel','turbine'].forEach((k, i) => {
+  addDynamic(k, rx + i * 2.2, 0, 4);
+});
+addDynamic('plank', CAVE.x, 3.6, CAVE.z + 2);
+addDynamic('wheel', CAVE.x - 2, 3.6, CAVE.z - 2);
+
+//racine de soudure (avec remontée de chaîne)
+function rootOf(o) { while (o.weldRoot) o = o.weldRoot; return o; }
+
+// ---------- Joueur ----------
+const player = {
+  pos: new THREE.Vector3(0, 0, 14),
+  vel: new THREE.Vector3(),
+  yaw: Math.PI, pitch: 0,
+  grounded: false, hp: 5, maxHp: 5,
+  half: new THREE.Vector3(0.35, 0.85, 0.35), // demi-taille AABB (centrée à pos + y)
+  ascendAnim: null, hurtCd: 0
+};
+const keys = {};
+addEventListener('keydown', e => {
+  keys[e.code] = true;
+  onKeyPress(e.code);
+});
+addEventListener('keyup', e => keys[e.code] = false);
+
+// Souris : pointer lock + rotation caméra
+const overlay = document.getElementById('overlay');
+overlay.addEventListener('click', () => renderer.domElement.requestPointerLock());
+renderer.domElement.addEventListener('click', () => {
+  if (document.pointerLockElement !== renderer.domElement) renderer.domElement.requestPointerLock();
+});
+document.addEventListener('pointerlockchange', () => {
+  overlay.style.display = document.pointerLockElement === renderer.domElement ? 'none' : 'flex';
+});
+document.addEventListener('mousemove', e => {
+  if (document.pointerLockElement !== renderer.domElement) return;
+  player.yaw -= e.movementX * 0.0024;
+  player.pitch = THREE.MathUtils.clamp(player.pitch - e.movementY * 0.0024, -1.35, 1.35);
+});
+
+// ---------- HUD ----------
+const heartsEl = document.getElementById('hearts');
+const weaponEl = document.getElementById('weapon');
+const msgEl = document.getElementById('msg');
+let msgTimer = 0;
+function say(t, dur = 2.5) { msgEl.textContent = t; msgTimer = dur; }
+function drawHearts() {
+  heartsEl.textContent = '❤'.repeat(player.hp) + '·'.repeat(player.maxHp - player.hp);
+}
+drawHearts();
+
+// ---------- Épée (vue première personne) + Fuse ----------
+const sword = new THREE.Group();
+{
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.9, 0.12),
+    new THREE.MeshStandardMaterial({ color: 0xcfd6dd }));
+  blade.position.y = 0.55;
+  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, 0.16),
+    new THREE.MeshStandardMaterial({ color: 0x8a6b2f }));
+  const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.3, 0.08),
+    new THREE.MeshStandardMaterial({ color: 0x5a4632 }));
+  hilt.position.y = -0.12;
+  sword.add(blade, guard, hilt);
+  sword.position.set(0.35, -0.35, -0.7);
+  sword.rotation.set(-0.3, 0, 0.2);
+  camera.add(sword);
+  scene.add(camera);
+}
+let swordSwing = 0;
+let fused = null;   // FusableMaterial "virtuel"
+let swordDamage = 4;
+
+// ---------- Ennemis (dummy) ----------
+const enemies = [];
+function addEnemy(x, z) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.1, 0.5),
+    new THREE.MeshStandardMaterial({ color: 0xb0483f }));
+  body.position.y = 0.55;
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4),
+    new THREE.MeshStandardMaterial({ color: 0xd9a066 }));
+  head.position.y = 1.35;
+  g.add(body, head);
+  g.position.set(x, 0, z);
+  scene.add(g);
+  enemies.push({ g, hp: 3, dead: false, deadT: 0 });
+}
+addEnemy(-6, -2);
+addEnemy(8, 2);
+
+// ---------- 1. ULTRAHAND : saisie / rotation / soudure ----------
+let held = null;                    // objet tenu
+const gizmo = new THREE.Euler();    // rotations ajoutées pendant la saisie
+let rotating = false;
+
+function tryGrabOrDrop() {
+  if (held) { // lâcher
+    held.vel.set(0, 0, 0);
+    held = null;
+    say('');
+    return;
+  }
+  const o = raycastDynamic(3.5);
+  if (o) {
+    held = rootOf(o);
+    gizmo.set(0, 0, 0);
+    say('Objet saisi — I/K J/L U/O pour pivoter, Clic G pour souder, E pour lâcher');
+  } else {
+    say('Aucun objet à portée');
+  }
+}
+
+function raycastDynamic(maxDist) {
+  const dir = camera.getWorldDirection(new THREE.Vector3());
+  const from = camera.getWorldPosition(new THREE.Vector3());
+  let best = null, bestD = maxDist;
+  for (const o of dynamics) {
+    const to = o.mesh.position.clone().sub(from);
+    const d = to.length();
+    if (d < bestD && to.normalize().dot(dir) > 0.94) { best = o; bestD = d; }
+  }
+  return best;
+}
+
+function tryWeld() {
+  if (!held) return false;
+  const target = raycastDynamic(6);
+  if (!target || rootOf(target) === held) return false;
+
+  // Soudure : l'objet tenu suit désormais la cible (joint rigide simplifié)
+  const root = rootOf(target);
+  held.weldRel = root.mesh.worldToLocal(held.mesh.position.clone());
+  held.weldRelQ = root.mesh.quaternion.clone().invert().multiply(held.mesh.quaternion.clone());
+  held.weldRoot = root;
+  say('Pièces soudées ! 🔨');
+  return true;
+}
+
+// ---------- 2. FUSE : fusion rocher + épée ----------
+function tryFuse() {
+  if (fused) { say('Votre épée est déjà fusionnée !'); return; }
+  const dir = camera.getWorldDirection(new THREE.Vector3());
+  const from = camera.getWorldPosition(new THREE.Vector3());
+  let best = null, bestD = 3;
+  for (const o of dynamics) {
+    if (o.spinning) continue;
+    const to = o.mesh.position.clone().sub(from);
+    const d = to.length();
+    if (d < bestD && to.normalize().dot(dir) > 0.9) { best = o; bestD = d; }
+  }
+  if (!best) { say('Aucun objet fusionnable à portée'); return; }
+
+  // Bonus de stats "runtime" + greffe du maillage sur la lame
+  const isWheel = best.half.x > 0.4 && best.half.y > 0.4;
+  swordDamage = isWheel ? 8 : 6;
+  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.14),
+    new THREE.MeshStandardMaterial({ color: isWheel ? 0x5a4632 : 0x8a8f98 }));
+  rock.position.y = 0.85;
+  sword.add(rock);
+  fused = { name: isWheel ? 'Roue' : 'Planche', bonus: swordDamage - 4 };
+
+  // L'objet disparaît de l'environnement
+  scene.remove(best.mesh);
+  dynamics.splice(dynamics.indexOf(best), 1);
+  weaponEl.textContent = `Épée : ${swordDamage} dégâts (+${fused.bonus} — ${fused.name})`;
+  say(`Fusion ! L'épée inflige désormais ${swordDamage} dégâts ⚔`);
+}
+
+// ---------- 3. RECALL : historique 15 s + rembobinage ----------
+const HIST_DT = 1 / 20, HIST_MAX = 15 * 20; // 20 Hz × 15 s = 300 snapshots
+let rewinding = null; // { t, dur, starts: Map }
+
+function startRecall() {
+  const eligible = dynamics.filter(o => o.hist.length > 5);
+  if (!eligible.length) { say('Aucun objet à rembobiner'); return; }
+  starts = new Map();
+  for (const o of eligible)
+    starts.set(o, { p: o.mesh.position.clone(), q: o.mesh.quaternion.clone() });
+  rewinding = { t: 0, dur: 2.5, starts, eligible };
+  say('⏪ Rétrospective...');
+}
+let starts = null;
+
+function updateRecall(dt) {
+  if (!rewinding) return;
+  rewinding.t += dt;
+  const p = Math.min(rewinding.t / rewinding.dur, 1);
+  for (const o of rewinding.eligible) {
+    const hist = o.hist;
+    // On parcourt l'historique du présent vers le passé (index décroissant)
+    const last = hist.length - 1;
+    const f = p * last;
+    const i1 = Math.max(0, Math.floor(f)), i2 = Math.min(last, i1 + 1);
+    const a = hist[i1], b = hist[i2], t = f - i1;
+    o.mesh.position.lerpVectors(new THREE.Vector3(a.p[0], a.p[1], a.p[2]),
+                                new THREE.Vector3(b.p[0], b.p[1], b.p[2]), t);
+    o.mesh.quaternion.slerpQuaternions(new THREE.Quaternion(...a.q),
+                                       new THREE.Quaternion(...b.q), t);
+    o.vel.set(0, 0, 0);
+  }
+  if (p >= 1) {
+    for (const o of rewinding.eligible) o.hist.length = 0; // évite les rebouclages
+    rewinding = null;
+    say('Le temps a été rétabli');
+  }
+}
+
+// ---------- 4. ASCEND : plafond traversable ----------
+function tryAscend() {
+  if (player.ascendAnim) return;
+  // Détection : un "raycast" vertical vers le haut (ici, test AABB simple sur la dalle)
+  const px = player.pos.x, pz = player.pos.z;
+  let found = null;
+  for (const b of staticBoxes) {
+    if (!slab.userData.isSlab || b !== staticBoxes.find(s => s.min.y === 3)) continue;
+    if (px > b.min.x - 0.3 && px < b.max.x + 0.3 && pz > b.min.z - 0.3 && pz < b.max.z + 0.3) found = b;
+  }
+  if (!found) { say('Aucun plafond traversable au-dessus'); return; }
+  const topY = found.max.y;
+  if (player.pos.y > topY - 0.5) { say('Vous êtes déjà au-dessus'); return; }
+  player.ascendAnim = { t: 0, dur: 1.4,
+                        from: player.pos.clone(),
+                        to: new THREE.Vector3(px, topY + 0.05, pz) };
+  say('Ascend... 🌋');
+}
+
+// ---------- Attaque à l'épée ----------
+function tryAttack() {
+  if (swordSwing > 0) return;
+  swordSwing = 0.35;
+  const dir = camera.getWorldDirection(new THREE.Vector3());
+  const from = camera.getWorldPosition(new THREE.Vector3());
+  for (const e of enemies) {
+    if (e.dead) continue;
+    const to = e.g.position.clone().setY(from.y).sub(from);
+    if (to.length() < 2.8 && to.normalize().dot(dir) > 0.5) {
+      e.hp -= swordDamage;
+      if (e.hp <= 0) { e.dead = true; e.deadT = 0; say('Ennemi vaincu ! 💥'); }
+      else say(`Touché ! PV ennemi : ${e.hp}`);
+    }
+  }
+}
+
+// ---------- Entrées clés (actions) ----------
+function onKeyPress(code) {
+  if (document.pointerLockElement !== renderer.domElement) return;
+  if (code === 'KeyE') tryGrabOrDrop();
+  else if (code === 'KeyF') tryFuse();
+  else if (code === 'KeyT') startRecall();
+  else if (code === 'KeyG') tryAscend();
+}
+addEventListener('mousedown', e => {
+  if (document.pointerLockElement !== renderer.domElement) return;
+  if (e.button === 0) { held ? tryWeld() : tryAttack(); }
+  if (e.button === 2 && held) rotating = true;
+});
+addEventListener('mouseup', e => { if (e.button === 2) rotating = false; });
+addEventListener('contextmenu', e => e.preventDefault());
+
+// ---------- Boucle principale ----------
+const clock = new THREE.Clock();
+const GRAV = 22;
+
+function updatePlayer(dt) {
+  if (player.ascendAnim) { // 4. traversée animée du plafond
+    const a = player.ascendAnim;
+    a.t += dt;
+    const e = 1 - Math.pow(1 - Math.min(a.t / a.dur, 1), 2); // ease-out
+    player.pos.lerpVectors(a.from, a.to, e);
+    if (a.t >= a.dur) { player.ascendAnim = null; player.vel.set(0, 0, 0); }
+    return;
+  }
+
+  const fwd = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+  const right = new THREE.Vector3(fwd.z, 0, -fwd.x);
+  const spd = (keys['ShiftLeft'] ? 9 : 5.5);
+  const move = new THREE.Vector3();
+  if (keys['KeyW']) move.add(fwd);
+  if (keys['KeyS']) move.sub(fwd);
+  if (keys['KeyD']) move.add(right);
+  if (keys['KeyA']) move.sub(right);
+  if (move.lengthSq() > 0) move.normalize().multiplyScalar(spd);
+
+  player.vel.x = move.x;
+  player.vel.z = move.z;
+  player.vel.y -= GRAV * dt;
+  if (keys['Space'] && player.grounded) { player.vel.y = 8; player.grounded = false; }
+
+  // Déplacement + collisions AABB contre le décor
+  const half = player.half;
+  player.pos.x += player.vel.x * dt;
+  player.pos.z += player.vel.z * dt;
+  resolveStatic('x'); resolveStatic('z');
+  player.pos.y += player.vel.y * dt;
+
+  player.grounded = false;
+  if (player.pos.y <= 0) { player.pos.y = 0; player.vel.y = 0; player.grounded = true; }
+  for (const b of staticBoxes) {
+    const pmin = { x: player.pos.x - half.x, y: player.pos.y, z: player.pos.z - half.z };
+    const pmax = { x: player.pos.x + half.x, y: player.pos.y + half.y * 2, z: player.pos.z + half.z };
+    if (pmax.x > b.min.x && pmin.x < b.max.x && pmax.z > b.min.z && pmin.z < b.max.z &&
+        pmax.y > b.min.y && pmin.y < b.max.y) {
+      // poser sur le dessus si on vient d'au-dessus
+      if (player.vel.y <= 0 && (pmax.y - player.vel.y * dt) >= b.max.y - 0.01) {
+        player.pos.y = b.max.y; player.vel.y = 0; player.grounded = true;
+      } else { // repousser horizontalement
+        const dx1 = b.max.x - pmin.x, dx2 = pmax.x - b.min.x;
+        const dz1 = b.max.z - pmin.z, dz2 = pmax.z - b.min.z;
+        const m = Math.min(dx1, dx2, dz1, dz2);
+        if (m === dx1) player.pos.x = b.max.x + half.x;
+        else if (m === dx2) player.pos.x = b.min.x - half.x;
+        else if (m === dz1) player.pos.z = b.max.z + half.z;
+        else player.pos.z = b.min.z - half.z;
+      }
+    }
+  }
+
+  // Dégâts de contact des ennemis
+  player.hurtCd = Math.max(0, player.hurtCd - dt);
+  for (const e of enemies) {
+    if (e.dead || player.hurtCd > 0) continue;
+    if (e.g.position.distanceTo(new THREE.Vector3(player.pos.x, 0, player.pos.z)) < 1.3) {
+      player.hp--; player.hurtCd = 1.2; drawHearts();
+      if (player.hp <= 0) { player.hp = player.maxHp; player.pos.set(0, 0, 14); drawHearts(); say('Vous êtes tombé... réapparition !'); }
+    }
+  }
+}
+function resolveStatic(axis) { // repousse le joueur hors des AABB (mouvement horizontal)
+  const half = player.half;
+  for (const b of staticBoxes) {
+    const pmin = { x: player.pos.x - half.x, y: player.pos.y + 0.1, z: player.pos.z - half.z };
+    const pmax = { x: player.pos.x + half.x, y: player.pos.y + half.y * 2, z: player.pos.z + half.z };
+    if (pmax.x > b.min.x && pmin.x < b.max.x && pmax.z > b.min.z && pmin.z < b.max.z &&
+        pmax.y > b.min.y && pmin.y < b.max.y) {
+      if (axis === 'x') player.pos.x += (player.vel.x > 0 ? b.min.x - pmax.x : b.max.x - pmin.x);
+      else player.pos.z += (player.vel.z > 0 ? b.min.z - pmax.z : b.max.z - pmin.z);
+    }
+  }
+}
+
+function updateDynamics(dt) {
+  for (const o of dynamics) {
+    if (o === held) {
+      // Objet tenu : suit la caméra, lissé, + rotations du gizmo 3 axes
+      if (rotating) {
+        if (keys['KeyI']) gizmo.x -= dt * 1.8;
+        if (keys['KeyK']) gizmo.x += dt * 1.8;
+        if (keys['KeyJ']) gizmo.y += dt * 1.8;
+        if (keys['KeyL']) gizmo.y -= dt * 1.8;
+        if (keys['KeyU']) gizmo.z += dt * 1.8;
+        if (keys['KeyO']) gizmo.z -= dt * 1.8;
+      }
+      const target = camera.getWorldPosition(new THREE.Vector3())
+        .add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(3));
+      o.mesh.position.lerp(target, Math.min(1, dt * 10));
+      const yawQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, player.yaw, 0));
+      o.mesh.quaternion.slerp(yawQ.multiply(new THREE.Quaternion().setFromEuler(gizmo)),
+                              Math.min(1, dt * 10));
+      o.vel.set(0, 0, 0);
+    } else if (!rewinding) {
+      // Physique simple : gravité + sol (y = 0)
+      o.vel.y -= GRAV * dt;
+      o.mesh.position.addScaledVector(o.vel, dt);
+      if (o.mesh.position.y - o.half.y < 0) {
+        o.mesh.position.y = o.half.y;
+        o.vel.set(0, 0, 0);
+      }
+      if (o.spinning) o.mesh.children[1] && (o.mesh.children[1].rotation.x += dt * 6);
+    }
+    // Suivi de soudure : l'objet soudé colle à sa racine
+    if (o.weldRoot && !rewinding && o !== held) {
+      const r = o.weldRoot.mesh;
+      o.mesh.position.copy(r.localToWorld(o.weldRel.clone()));
+      o.mesh.quaternion.copy(r.quaternion.clone().multiply(o.weldRelQ));
+    }
+    // 3. Historique Recall (20 Hz, 15 s max)
+    if (!rewinding && o !== held) {
+      o.histAcc += dt;
+      if (o.histAcc >= HIST_DT) {
+        o.histAcc = 0;
+        const p = o.mesh.position, q = o.mesh.quaternion;
+        o.hist.push({ p: [p.x, p.y, p.z], q: [q.x, q.y, q.z, q.w] });
+        if (o.hist.length > HIST_MAX) o.hist.shift();
+      }
+    }
+  }
+}
+
+function updateEnemies(dt) {
+  for (const e of enemies) {
+    if (e.dead) { e.deadT += dt; e.g.rotation.z = Math.min(Math.PI / 2, e.deadT * 3); continue; }
+    const to = new THREE.Vector3(player.pos.x - e.g.position.x, 0, player.pos.z - e.g.position.z);
+    if (to.length() < 16 && to.length() > 1.1) {
+      to.normalize();
+      e.g.position.addScaledVector(to, 2 * dt);
+      e.g.rotation.y = Math.atan2(to.x, to.z);
+    }
+  }
+}
+
+let lastT = 0;
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+
+  updatePlayer(dt);
+  updateDynamics(dt);
+  updateRecall(dt);
+  updateEnemies(dt);
+
+  // Animation d'épée
+  if (swordSwing > 0) { swordSwing -= dt; sword.rotation.x = -0.3 - Math.sin((0.35 - swordSwing) * 9) * 1.2; }
+  else sword.rotation.x = -0.3;
+
+  // Caméra première personne
+  camera.position.set(player.pos.x, player.pos.y + 1.5, player.pos.z);
+  camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
+
+  if (msgTimer > 0) { msgTimer -= dt; if (msgTimer <= 0) msgEl.textContent = ''; }
+
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>
