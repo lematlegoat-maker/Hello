@@ -3,39 +3,63 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>c ici — Prototype type Zelda (Ultrahand / Fuse / Recall / Ascend)</title>
+<title>La Légende de C'ici — Open World</title>
 <style>
-  html, body { margin: 0; padding: 0; overflow: hidden; background: #000; font-family: system-ui, sans-serif; }
+  html, body { margin: 0; padding: 0; overflow: hidden; background: #000; font-family: system-ui, sans-serif; user-select: none; }
   #hud { position: fixed; inset: 0; pointer-events: none; color: #fff; text-shadow: 0 1px 3px #000; }
-  #hearts { position: fixed; top: 14px; left: 16px; font-size: 26px; letter-spacing: 2px; }
-  #weapon { position: fixed; top: 52px; left: 16px; font-size: 15px; }
-  #msg { position: fixed; bottom: 96px; left: 0; right: 0; text-align: center; font-size: 17px; min-height: 22px; }
-  #cross { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); font-size: 20px; color: #fff; opacity: .85; }
-  #help { position: fixed; bottom: 10px; left: 0; right: 0; text-align: center; font-size: 12.5px; opacity: .8; line-height: 1.5; }
+  #hearts { position: fixed; top: 14px; left: 16px; font-size: 24px; letter-spacing: 2px; }
+  #weapon { position: fixed; top: 48px; left: 16px; font-size: 14px; opacity: .9; }
+  #stamina { position: fixed; top: 74px; left: 16px; width: 130px; height: 10px; background: rgba(0,0,0,.45);
+             border-radius: 5px; overflow: hidden; }
+  #stamina > div { height: 100%; width: 100%; background: #7ee06a; }
+  #msg { position: fixed; bottom: 100px; left: 0; right: 0; text-align: center; font-size: 18px; min-height: 24px; }
+  #cross { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); font-size: 18px; color: #fff; opacity: .8; }
+  #minimap { position: fixed; top: 12px; right: 12px; border: 2px solid rgba(255,255,255,.5); border-radius: 50%; }
+  #counts { position: fixed; top: 162px; right: 16px; font-size: 14px; text-align: right; line-height: 1.5; }
+  #help { position: fixed; bottom: 8px; left: 0; right: 0; text-align: center; font-size: 12px; opacity: .75; line-height: 1.5; }
+  #inv { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); display: none;
+         background: rgba(15,20,30,.92); border: 2px solid #c8a24a; border-radius: 12px; padding: 22px 30px;
+         color: #fff; min-width: 380px; }
+  #inv h2 { margin: 0 0 12px; font-size: 20px; color: #c8a24a; text-align: center; }
+  #inv .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  #inv .slot { background: rgba(255,255,255,.07); border-radius: 8px; padding: 10px; text-align: center; font-size: 13px; }
+  #inv .slot b { display: block; font-size: 22px; }
+  #inv .weap { margin-top: 14px; font-size: 14px; line-height: 1.7; }
+  #inv .weap .eq { color: #7ee06a; }
+  #dmgflash { position: fixed; inset: 0; background: radial-gradient(ellipse, transparent 55%, rgba(200,0,0,.55)); opacity: 0; }
   #overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column;
-             background: rgba(0,0,0,.78); color: #fff; text-align: center; cursor: pointer; }
-  #overlay h1 { font-size: 34px; margin: 0 0 10px; }
-  #overlay p { max-width: 620px; line-height: 1.6; font-size: 15px; }
+             background: rgba(5,10,20,.85); color: #fff; text-align: center; cursor: pointer; }
+  #overlay h1 { font-size: 38px; margin: 0 0 10px; color: #c8a24a; }
+  #overlay p { max-width: 640px; line-height: 1.65; font-size: 15px; }
 </style>
 </head>
 <body>
 <div id="hud">
-  <div id="hearts">❤❤❤❤❤</div>
-  <div id="weapon">Épée : 4 dégâts</div>
+  <div id="hearts"></div>
+  <div id="weapon"></div>
+  <div id="stamina"><div></div></div>
   <div id="cross">+</div>
+  <canvas id="minimap" width="140" height="140"></canvas>
+  <div id="counts"></div>
   <div id="msg"></div>
   <div id="help">
-    ZQSD/WASD bouger · Espace sauter · <b>E</b> saisir/lâcher · <b>Clic G</b> souder (objet en main) ou attaquer<br>
-    En main : <b>I/K</b> tangage · <b>J/L</b> lacet · <b>U/O</b> roulis — <b>F</b> fusion (Fuse) · <b>T</b> Rétrospective (Recall) · <b>G</b> Ascend
+    ZQSD bouger · Maj courir · Espace saut · Souris caméra · Molette zoom<br>
+    <b>Clic G</b> attaquer/tirer · <b>Clic D</b> viser (arc) · <b>1/2/3</b> épée/hache/arc · <b>Tab</b> inventaire<br>
+    <b>E</b> Ultrahand (saisir/souder : clic G) · <b>F</b> Fuse · <b>T</b> Recall · <b>G</b> Ascend (dans la grotte)
   </div>
 </div>
+<div id="dmgflash"></div>
+<div id="inv">
+  <h2>🎒 Inventaire</h2>
+  <div class="grid" id="invGrid"></div>
+  <div class="weap" id="invWeap"></div>
+</div>
 <div id="overlay">
-  <h1>c ici</h1>
-  <p>Prototype technique inspiré de Tears of the Kingdom.<br>
-     <b>Cliquez pour jouer</b> (la souris sera capturée).<br><br>
-     Attrapez des planches et roues avec <b>E</b>, faites-les pivoter (I/K · J/L · U/O),<br>
-     soudez-les avec un <b>clic gauche</b>, fusionnez un rocher à votre épée avec <b>F</b>,<br>
-     rembobinez le temps avec <b>T</b>, et traversez le plafond de la grotte avec <b>G</b>.</p>
+  <h1>La Légende de C'ici</h1>
+  <p><b>Cliquez pour jouer</b> — la souris sera capturée.<br><br>
+     Explorez un monde ouvert : forêts, lacs, montagnes. Activez les <b>3 sanctuaires</b> (▲ orange)<br>
+     pour gagner des cœurs, affrontez <b>Bokoblins</b> et <b>ChuChus</b>, ramassez pommes, gemmes et armes.<br>
+     Utilisez <b>Ultrahand</b>, <b>Fuse</b>, <b>Recall</b> et <b>Ascend</b> comme dans TotK.</p>
 </div>
 
 <script type="importmap">
@@ -44,30 +68,27 @@
 <script type="module">
 import * as THREE from 'three';
 
-/* ============================================================
-   Prototype "c ici" — 4 mécaniques type Tears of the Kingdom
-   1. Ultrahand  : saisir / pivoter 3 axes / souder
-   2. Fuse       : fusionner un rocher avec l'épée (+ dégâts)
-   3. Recall     : rembobiner 15 s d'historique des objets
-   4. Ascend     : traverser un plafond détecté au-dessus
-   Physique simplifiée (gravité + sol) suffisante pour la démo.
-   ============================================================ */
+/* ================================================================
+   La Légende de C'ici — open world low-poly façon Breath/Tears
+   Monde : terrain procédural, lacs, forêts, montagnes, 3 sanctuaires
+   Combat : épée / hache / arc, Bokoblins & ChuChus avec IA
+   Joueur : cœurs, endurance, inventaire, mini-carte, jour/nuit
+   Pouvoirs : Ultrahand, Fuse, Recall, Ascend
+   ================================================================ */
 
-// ---------- Scène / rendu ----------
+// ---------- Rendu ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x87c5eb);
-scene.fog = new THREE.Fog(0x87c5eb, 40, 140);
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 500);
+scene.add(camera);
 
-const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 300);
-
-scene.add(new THREE.HemisphereLight(0xbfe3ff, 0x3a5f2a, 0.9));
-const sun = new THREE.DirectionalLight(0xfff2d8, 1.4);
-sun.position.set(20, 40, 10);
+const hemi = new THREE.HemisphereLight(0xbfd9ff, 0x3a5f2a, 0.85);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff2d8, 1.5);
 scene.add(sun);
 
 addEventListener('resize', () => {
@@ -76,97 +97,418 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 
-// ---------- Monde : sol, rochers, grotte (pour Ascend) ----------
-const ground = new THREE.Mesh(
-  new THREE.PlaneGeometry(160, 160),
-  new THREE.MeshStandardMaterial({ color: 0x4e8c3a })
-);
-ground.rotation.x = -Math.PI / 2;
-scene.add(ground);
+// ---------- Terrain procédural ----------
+const WORLD = 240, WATER = -2.2;
+const SPOTS = [ {x:0,z:0}, {x:18,z:8}, {x:30,z:-25}, {x:-35,z:18}, {x:-10,z:-42} ]; // zones aplaties
 
-// Colliders statiques (AABB) pour le joueur
-const staticBoxes = [];
-function addStaticBox(x, y, z, sx, sy, sz, color) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz),
-    new THREE.MeshStandardMaterial({ color }));
-  m.position.set(x, y + sy / 2, z);
-  scene.add(m);
-  staticBoxes.push({ min: new THREE.Vector3(x - sx/2, y, z - sz/2),
-                     max: new THREE.Vector3(x + sx/2, y + sy, z + sz/2) });
-  return m;
+function heightAt(x, z) {
+  let h = 5.5 * Math.sin(x * 0.021) * Math.cos(z * 0.018)
+        + 2.6 * Math.sin(x * 0.043 + 1.7) * Math.sin(z * 0.039 + 0.4)
+        + 1.1 * Math.sin(x * 0.11 + 3.1) * Math.cos(z * 0.09 + 1.2);
+  const d = Math.hypot(x, z);
+  h *= THREE.MathUtils.smoothstep(d, 6, 26);           // vallée de départ plate
+  for (const s of SPOTS) {                             // aplatir les points d'intérêt
+    const ds = Math.hypot(x - s.x, z - s.z);
+    const k = THREE.MathUtils.smoothstep(ds, 4, 10);
+    h = THREE.MathUtils.lerp(s.h, h, k);
+  }
+  return h;
+}
+SPOTS.forEach(s => s.h = 5.5 * Math.sin(s.x*0.021)*Math.cos(s.z*0.018)
+  + 2.6*Math.sin(s.x*0.043+1.7)*Math.sin(s.z*0.039+0.4) + 1.1*Math.sin(s.x*0.11+3.1)*Math.cos(s.z*0.09+1.2));
+SPOTS.forEach(s => s.h *= THREE.MathUtils.smoothstep(Math.hypot(s.x, s.z), 6, 26));
+
+// Maillage du sol, coloré selon l'altitude
+{
+  const g = new THREE.PlaneGeometry(WORLD, WORLD, 120, 120);
+  g.rotateX(-Math.PI / 2);
+  const pos = g.attributes.position, colors = [];
+  const cSand = new THREE.Color(0xd9c98c), cGrass = new THREE.Color(0x4e8c3a),
+        cGrass2 = new THREE.Color(0x6aa84f), cRock = new THREE.Color(0x8a8f98),
+        cSnow = new THREE.Color(0xe8eef2);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i), h = heightAt(x, z);
+    pos.setY(i, h);
+    const c = new THREE.Color();
+    if (h < WATER + 0.5) c.copy(cSand);
+    else if (h < 2.5) c.lerpColors(cGrass, cGrass2, (h + 2) / 4.5 + 0.35 * Math.sin(x * 0.3) * Math.cos(z * 0.3));
+    else if (h < 7) c.lerpColors(cGrass2, cRock, (h - 2.5) / 4.5);
+    else c.lerpColors(cRock, cSnow, Math.min(1, (h - 7) / 3));
+    colors.push(c.r, c.g, c.b);
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  g.computeVertexNormals();
+  scene.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true })));
+}
+// Eau
+{
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(WORLD, WORLD),
+    new THREE.MeshStandardMaterial({ color: 0x2f6fd0, transparent: true, opacity: 0.75 }));
+  water.rotation.x = -Math.PI / 2;
+  water.position.y = WATER;
+  scene.add(water);
 }
 
-// Rochers décoratifs / obstacles
-addStaticBox(-10, 0, -6, 3, 2.2, 3, 0x8a8f98);
-addStaticBox(6, 0, 8, 2.5, 1.4, 4, 0x8a8f98);
-addStaticBox(-4, 0, -18, 4, 3, 4, 0x8a8f98);
+// ---------- Obstacles (arbres) + décor ----------
+const obstacles = []; // {x, z, r}
+function placeOnTerrain(m, x, z, sink = 0) { m.position.set(x, heightAt(x, z) - sink, z); }
+{
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4a2b });
+  const leafMats = [new THREE.MeshStandardMaterial({ color: 0x2f6b2f }),
+                    new THREE.MeshStandardMaterial({ color: 0x3d7a35 }),
+                    new THREE.MeshStandardMaterial({ color: 0x2a5c3f })];
+  let n = 0;
+  while (n < 90) {
+    const x = (Math.random() - 0.5) * (WORLD - 20), z = (Math.random() - 0.5) * (WORLD - 20);
+    const h = heightAt(x, z);
+    if (h < WATER + 0.6 || h > 6.5) continue;
+    if (SPOTS.some(s => Math.hypot(x - s.x, z - s.z) < 8)) continue;
+    const g = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 2.2), trunkMat);
+    trunk.position.y = 1.1;
+    const leaf = new THREE.Mesh(new THREE.ConeGeometry(1.4, 2.6, 7), leafMats[n % 3]);
+    leaf.position.y = 3.3;
+    const leaf2 = new THREE.Mesh(new THREE.ConeGeometry(1.0, 1.8, 7), leafMats[(n + 1) % 3]);
+    leaf2.position.y = 4.5;
+    g.add(trunk, leaf, leaf2);
+    placeOnTerrain(g, x, z, 0.1);
+    const sc = 0.8 + Math.random() * 0.7;
+    g.scale.setScalar(sc);
+    scene.add(g);
+    obstacles.push({ x, z, r: 0.45 * sc });
+    n++;
+  }
+  // Rochers décor
+  const rockMat = new THREE.MeshStandardMaterial({ color: 0x8a8f98 });
+  for (let i = 0; i < 40; i++) {
+    const x = (Math.random() - 0.5) * (WORLD - 16), z = (Math.random() - 0.5) * (WORLD - 16);
+    if (heightAt(x, z) < WATER + 0.3) continue;
+    const r = new THREE.Mesh(new THREE.DodecahedronGeometry(0.5 + Math.random()), rockMat);
+    placeOnTerrain(r, x, z, 0.2);
+    scene.add(r);
+  }
+}
 
-// Grotte : deux piliers + dalle au-dessus = plafond traversable (Ascend)
-const CAVE = { x: 12, z: -8 };
-addStaticBox(CAVE.x - 3.6, 0, CAVE.z, 0.8, 3, 8, 0x6f6a63);
-addStaticBox(CAVE.x + 3.6, 0, CAVE.z, 0.8, 3, 8, 0x6f6a63);
-const slab = addStaticBox(CAVE.x, 3, CAVE.z, 8, 1, 8, 0x77716a); // plafond
-slab.userData.isSlab = true;
+// ---------- Sanctuaires (3) ----------
+const shrines = [];
+{
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x555a63 });
+  SPOTS.slice(2).forEach((s, i) => {                 // 3 spots sanctuaire
+    const g = new THREE.Group();
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.6, 0.6, 8), stoneMat);
+    base.position.y = 0.3;
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.25, 8, 20, Math.PI), stoneMat);
+    arch.position.y = 1.4;
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.5),
+      new THREE.MeshStandardMaterial({ color: 0xff8c2a, emissive: 0xff6a00, emissiveIntensity: 1.2 }));
+    gem.position.y = 1.6;
+    const light = new THREE.PointLight(0xff8c2a, 2, 14);
+    light.position.y = 2.5;
+    g.add(base, arch, gem, light);
+    placeOnTerrain(g, s.x, s.z);
+    scene.add(g);
+    shrines.push({ g, gem, light, done: false });
+  });
+  // Grotte pour Ascend (spot 1) : piliers + dalle traversable
+  const c = SPOTS[1], baseY = c.h;
+  const pil = (dx) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.9, 3.2, 6), stoneMat);
+    m.position.set(c.x + dx, baseY + 1.6, c.z);
+    scene.add(m);
+  };
+  pil(-3.2); pil(3.2);
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(8, 1, 8), new THREE.MeshStandardMaterial({ color: 0x6f6a63 }));
+  slab.position.set(c.x, baseY + 3.7, c.z);
+  scene.add(slab);
+  window.__cave = { x: c.x, z: c.z, baseY, topY: baseY + 4.2 };
+}
 
-// ---------- Objets dynamiques (planches, roues, turbines) ----------
-const dynamics = []; // { mesh, half:Vector3, vel:Vector3, weldRoot:null, weldRel:null, spinning }
-function addDynamic(kind, x, y, z) {
+// Camp de départ : feu + objets Ultrahand
+{
+  const camp = SPOTS[0];
+  const fire = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.8, 6),
+    new THREE.MeshStandardMaterial({ color: 0xff6a2a, emissive: 0xff3300, emissiveIntensity: 1.5 }));
+  fire.position.set(camp.x + 2, camp.h + 0.4, camp.z + 2);
+  scene.add(fire);
+  const fl = new THREE.PointLight(0xff7a33, 2, 10);
+  fl.position.copy(fire.position).add(new THREE.Vector3(0, 0.6, 0));
+  scene.add(fl);
+}
+
+// ---------- Objets dynamiques (Ultrahand / Recall) ----------
+const dynamics = [];
+function addDynamic(kind, x, z) {
+  const y = heightAt(x, z);
   let mesh, half;
   if (kind === 'plank') {
-    mesh = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.16, 0.7),
+    mesh = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.16, 0.7),
       new THREE.MeshStandardMaterial({ color: 0xa9713d }));
-    half = new THREE.Vector3(1.3, 0.08, 0.35);
+    half = new THREE.Vector3(1.2, 0.08, 0.35);
   } else if (kind === 'wheel') {
-    mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.22, 20),
+    mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.22, 18),
       new THREE.MeshStandardMaterial({ color: 0x5a4632 }));
     mesh.rotation.z = Math.PI / 2;
     half = new THREE.Vector3(0.55, 0.55, 0.11);
-  } else { // turbine
+  } else {
     mesh = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.4, 0.8, 16),
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.38, 0.7, 14),
       new THREE.MeshStandardMaterial({ color: 0x3f7fae }));
-    const blade = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.07, 8, 18),
+    const blade = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.06, 8, 16),
       new THREE.MeshStandardMaterial({ color: 0xbfe0f2 }));
-    blade.rotation.y = Math.PI / 2;
-    blade.position.y = 0.45;
+    blade.rotation.y = Math.PI / 2; blade.position.y = 0.4;
     mesh.add(body, blade);
-    half = new THREE.Vector3(0.4, 0.45, 0.4);
+    half = new THREE.Vector3(0.4, 0.4, 0.4);
   }
   mesh.position.set(x, y + half.y, z);
   scene.add(mesh);
-  const o = { mesh, half, vel: new THREE.Vector3(), weldRoot: null,
-              weldRel: null, spinning: kind === 'turbine', hist: [], histAcc: 0 };
-  dynamics.push(o);
-  return o;
+  dynamics.push({ mesh, half, vel: new THREE.Vector3(), weldRoot: null,
+                  weldRel: null, weldRelQ: null, spinning: kind === 'turbine',
+                  hist: [], histAcc: 0 });
 }
+[[3,2],[4.4,2.6],[5.8,1.8],[3.6,3.4],[5,3.8],[-2,-3],[-3.4,-2.2],[-2.6,-4.2],[4,-2],[-4,3]]
+  .forEach(([x, z], i) => addDynamic(['plank','wheel','plank','turbine','wheel','plank','wheel','plank','turbine','wheel'][i], x, z));
+addDynamic('plank', SPOTS[1].x + 2, SPOTS[1].z + 2);
+addDynamic('wheel', SPOTS[1].x - 2, SPOTS[1].z - 2);
 
-let rx = -8;
-['plank','plank','plank','wheel','wheel','turbine'].forEach((k, i) => {
-  addDynamic(k, rx + i * 2.2, 0, 4);
-});
-addDynamic('plank', CAVE.x, 3.6, CAVE.z + 2);
-addDynamic('wheel', CAVE.x - 2, 3.6, CAVE.z - 2);
-
-//racine de soudure (avec remontée de chaîne)
 function rootOf(o) { while (o.weldRoot) o = o.weldRoot; return o; }
 
-// ---------- Joueur ----------
+// ---------- Joueur (3e personne) ----------
 const player = {
-  pos: new THREE.Vector3(0, 0, 14),
-  vel: new THREE.Vector3(),
-  yaw: Math.PI, pitch: 0,
-  grounded: false, hp: 5, maxHp: 5,
-  half: new THREE.Vector3(0.35, 0.85, 0.35), // demi-taille AABB (centrée à pos + y)
-  ascendAnim: null, hurtCd: 0
+  pos: new THREE.Vector3(0, 0, 4),
+  vy: 0, grounded: true,
+  yaw: 0, pitch: -0.25,          // caméra
+  hp: 3, maxHp: 3,
+  stamina: 100,
+  camDist: 6, aiming: false,
+  hurtCd: 0, swim: false,
+  ascendAnim: null
 };
-const keys = {};
-addEventListener('keydown', e => {
-  keys[e.code] = true;
-  onKeyPress(e.code);
-});
-addEventListener('keyup', e => keys[e.code] = false);
+player.pos.y = heightAt(0, 4);
 
-// Souris : pointer lock + rotation caméra
+// Corps du héros
+const hero = new THREE.Group();
+const tunic = new THREE.MeshStandardMaterial({ color: 0x3f8f4f });
+const skin = new THREE.MeshStandardMaterial({ color: 0xe8c39a });
+const body = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.7, 0.32), tunic);
+body.position.y = 0.95;
+const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), skin);
+head.position.y = 1.55;
+const hair = new THREE.Mesh(new THREE.SphereGeometry(0.27, 12, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+  new THREE.MeshStandardMaterial({ color: 0xd8c86a }));
+hair.position.y = 1.57;
+const legL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.55, 0.22), new THREE.MeshStandardMaterial({ color: 0xbba }));
+legL.position.set(-0.15, 0.28, 0);
+const legR = legL.clone(); legR.position.x = 0.15;
+const armR = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.5, 0.18), skin);
+armR.position.set(0.38, 0.95, 0);
+hero.add(body, head, hair, legL, legR, armR);
+scene.add(hero);
+
+// ---------- Armes ----------
+const weapons = {
+  sword: { name: 'Épée', dmg: 4, range: 2.7, cd: 0.45, own: true },
+  axe:   { name: 'Hache', dmg: 7, range: 2.9, cd: 0.85, own: false },
+  bow:   { name: 'Arc', dmg: 5, cd: 0.8, own: false }
+};
+let curWeapon = 'sword';
+let meleeCd = 0, swingT = 0, fused = null;
+
+const weaponMeshes = {};
+{
+  const s = new THREE.Group();
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.85, 0.13),
+    new THREE.MeshStandardMaterial({ color: 0xcfd6dd, metalness: .6 }));
+  blade.position.y = 0.5;
+  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 0.17),
+    new THREE.MeshStandardMaterial({ color: 0x8a6b2f }));
+  const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.28, 0.08),
+    new THREE.MeshStandardMaterial({ color: 0x5a4632 }));
+  hilt.position.y = -0.12;
+  s.add(blade, guard, hilt);
+  weaponMeshes.sword = s;
+
+  const a = new THREE.Group();
+  const handle = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.75, 0.07),
+    new THREE.MeshStandardMaterial({ color: 0x6b4a2b }));
+  const edge = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.06),
+    new THREE.MeshStandardMaterial({ color: 0x9aa2ab, metalness: .6 }));
+  edge.position.y = 0.42;
+  a.add(handle, edge);
+  weaponMeshes.axe = a;
+
+  const b = new THREE.Group();
+  const arc = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.035, 8, 16, Math.PI),
+    new THREE.MeshStandardMaterial({ color: 0x6b4a2b }));
+  arc.rotation.z = -Math.PI / 2;
+  b.add(arc);
+  weaponMeshes.bow = b;
+
+  // rock de fusion (masqué tant que Fuse non utilisé)
+  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.13),
+    new THREE.MeshStandardMaterial({ color: 0x8a8f98 }));
+  rock.position.y = 0.8; rock.visible = false;
+  weaponMeshes.fuseRock = rock;
+  weaponMeshes.sword.add(rock);
+
+  armR.add(s); s.position.set(0.1, 0.25, 0.1); s.rotation.x = -0.4;
+  a.visible = false; b.visible = false;
+}
+function setWeapon(k) {
+  if (!weapons[k].own) { say(`Vous ne possédez pas : ${weapons[k].name}`); return; }
+  curWeapon = k;
+  weaponMeshes.sword.visible = k === 'sword';
+  weaponMeshes.axe.visible = k === 'axe';
+  weaponMeshes.bow.visible = k === 'bow';
+  updateHud();
+}
+
+// ---------- Inventaire ----------
+const inv = { apple: 2, wood: 0, arrow: 0, gem: 0 };
+let invOpen = false;
+
+// ---------- Items au sol ----------
+const items = [];
+const ITEM_DEF = {
+  apple: { icon: '🍎', color: 0xd84343 },
+  wood:  { icon: '🪵', color: 0x8a6b3d },
+  arrow: { icon: '🏹', color: 0xd9d2b8 },
+  gem:   { icon: '💎', color: 0x3fd0c9 },
+  axe:   { icon: '🪓', color: 0x9aa2ab },
+  bow:   { icon: '🏹', color: 0x6b4a2b }
+};
+function dropItem(type, x, z) {
+  const def = ITEM_DEF[type];
+  const m = type === 'arrow'
+    ? new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.6),
+        new THREE.MeshStandardMaterial({ color: def.color }))
+    : new THREE.Mesh(new THREE.IcosahedronGeometry(0.18),
+        new THREE.MeshStandardMaterial({ color: def.color, emissive: def.color, emissiveIntensity: 0.25 }));
+  m.position.set(x, heightAt(x, z) + 0.5, z);
+  scene.add(m);
+  items.push({ type, mesh: m, baseY: heightAt(x, z) + 0.5 });
+}
+// Pommes au pied des arbres proches + gemmes éparpillées
+obstacles.filter((_, i) => i % 7 === 0).forEach(o => dropItem('apple', o.x + 1, o.z));
+for (let i = 0; i < 10; i++) {
+  const x = (Math.random() - 0.5) * 180, z = (Math.random() - 0.5) * 180;
+  if (heightAt(x, z) > WATER + 0.5) dropItem(i % 3 === 0 ? 'gem' : 'arrow', x, z);
+}
+dropItem('axe', -12, 8);
+dropItem('bow', 14, -6);
+
+// ---------- Ennemis ----------
+const enemies = [];
+function addBokoblin(x, z) {
+  const g = new THREE.Group();
+  const bmat = new THREE.MeshStandardMaterial({ color: 0xb0483f });
+  const bodyM = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.0, 0.5), bmat);
+  bodyM.position.y = 0.85;
+  const headM = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.4, 0.42),
+    new THREE.MeshStandardMaterial({ color: 0xd9a066 }));
+  headM.position.y = 1.55;
+  const hornL = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.25, 6), bmat);
+  hornL.position.set(-0.16, 1.85, 0); hornL.rotation.z = 0.3;
+  const hornR = hornL.clone(); hornR.position.x = 0.16; hornR.rotation.z = -0.3;
+  const club = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.7, 0.1),
+    new THREE.MeshStandardMaterial({ color: 0x6b4a2b }));
+  club.position.set(0.45, 1.0, 0.2);
+  g.add(bodyM, headM, hornL, hornR, club);
+  g.position.set(x, heightAt(x, z), z);
+  scene.add(g);
+  enemies.push({ g, kind: 'boko', hp: 3, state: 'wander', target: new THREE.Vector3(x, 0, z),
+                 wanderT: 0, atkCd: 0, dead: false, deadT: 0, drops: ['apple','arrow','gem'] });
+}
+function addChuchu(x, z) {
+  const g = new THREE.Group();
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.5, 14, 12),
+    new THREE.MeshStandardMaterial({ color: 0x5fb8e8, transparent: true, opacity: 0.85 }));
+  m.position.y = 0.5;
+  g.add(m);
+  g.position.set(x, heightAt(x, z), z);
+  scene.add(g);
+  enemies.push({ g, kind: 'chuchu', hp: 2, state: 'wander', target: new THREE.Vector3(x, 0, z),
+                 wanderT: 0, atkCd: 0, dead: false, deadT: 0, drops: ['gem'] });
+}
+let placed = 0;
+while (placed < 9) {
+  const a = Math.random() * Math.PI * 2, d = 30 + Math.random() * 75;
+  const x = Math.cos(a) * d, z = Math.sin(a) * d;
+  if (heightAt(x, z) < WATER + 0.5) continue;
+  addBokoblin(x, z); placed++;
+}
+for (let i = 0; i < 6; i++) {
+  const a = Math.random() * Math.PI * 2, d = 20 + Math.random() * 60;
+  const x = Math.cos(a) * d, z = Math.sin(a) * d;
+  if (heightAt(x, z) > WATER + 0.3) addChuchu(x, z);
+}
+
+// ---------- Flèches ----------
+const arrows = [];
+function shootArrow() {
+  if (inv.arrow <= 0) { say('Plus de flèches !'); return; }
+  inv.arrow--;
+  const dir = camDir();
+  const m = new THREE.Group();
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.55),
+    new THREE.MeshStandardMaterial({ color: 0xd9d2b8 }));
+  shaft.rotation.x = Math.PI / 2;
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.15, 6),
+    new THREE.MeshStandardMaterial({ color: 0x9aa2ab }));
+  tip.rotation.x = Math.PI / 2; tip.position.z = 0.33;
+  m.add(shaft, tip);
+  m.position.copy(camera.position).addScaledVector(dir, 0.8);
+  scene.add(m);
+  arrows.push({ mesh: m, vel: dir.clone().multiplyScalar(30), life: 4 });
+  updateHud();
+}
+
+// ---------- HUD ----------
+const heartsEl = document.getElementById('hearts');
+const weaponEl = document.getElementById('weapon');
+const stamEl = document.querySelector('#stamina > div');
+const countsEl = document.getElementById('counts');
+const msgEl = document.getElementById('msg');
+const flashEl = document.getElementById('dmgflash');
+const mm = document.getElementById('minimap').getContext('2d');
+let msgTimer = 0;
+function say(t, dur = 2.8) { msgEl.textContent = t; msgTimer = dur; }
+function updateHud() {
+  heartsEl.textContent = '❤'.repeat(player.hp) + '·'.repeat(Math.max(0, player.maxHp - player.hp));
+  const w = weapons[curWeapon];
+  weaponEl.textContent = w.name + (fused ? ` (+${fused.bonus} Fuse)` : '') +
+    ` — ${w.dmg + (fused && w !== weapons.bow ? fused.bonus : 0)} dégâts`;
+  countsEl.innerHTML = `🍎 ${inv.apple} &nbsp; 🪵 ${inv.wood}<br>🏹 ${inv.arrow} &nbsp; 💎 ${inv.gem}`;
+}
+function drawInv() {
+  document.getElementById('invGrid').innerHTML =
+    Object.entries({ apple: inv.apple, wood: inv.wood, arrow: inv.arrow, gem: inv.gem })
+      .map(([k, v]) => `<div class="slot"><b>${ITEM_DEF[k].icon}</b>${k} × ${v}</div>`).join('');
+  document.getElementById('invWeap').innerHTML = 'Armes : ' +
+    Object.entries(weapons).map(([k, w]) =>
+      w.own ? (k === curWeapon ? `<span class="eq">▸ ${w.name}</span>` : w.name) : '— ' + w.name
+    ).join(' · ') + '<br><span style="opacity:.7">Touches 1 / 2 / 3 pour équiper</span>';
+}
+updateHud();
+
+// Mini-carte
+function drawMinimap() {
+  const S = 140, half = WORLD / 2, sc = S / WORLD;
+  mm.fillStyle = '#2c4a26'; mm.fillRect(0, 0, S, S);
+  mm.fillStyle = '#2f6fd0';
+  for (let i = 0; i < 6; i++) { // lacs approximatifs
+    const lx = Math.sin(i * 2.4) * 80, lz = Math.cos(i * 1.7) * 80;
+    if (heightAt(lx, lz) < WATER + 0.5) { mm.beginPath(); mm.arc((lx+half)*sc, (lz+half)*sc, 10, 0, 7); mm.fill(); }
+  }
+  shrines.forEach(s => { mm.fillStyle = s.done ? '#4fd0ff' : '#ff8c2a';
+    mm.fillRect((s.g.position.x+half)*sc - 3, (s.g.position.z+half)*sc - 3, 6, 6); });
+  mm.fillStyle = '#e33';
+  enemies.forEach(e => { if (!e.dead) mm.fillRect((e.g.position.x+half)*sc - 2, (e.g.position.z+half)*sc - 2, 4, 4); });
+  mm.fillStyle = '#fff';
+  mm.beginPath(); mm.arc((player.pos.x+half)*sc, (player.pos.z+half)*sc, 3.4, 0, 7); mm.fill();
+}
+
+// ---------- Entrées ----------
+const keys = {};
 const overlay = document.getElementById('overlay');
 overlay.addEventListener('click', () => renderer.domElement.requestPointerLock());
 renderer.domElement.addEventListener('click', () => {
@@ -177,315 +519,239 @@ document.addEventListener('pointerlockchange', () => {
 });
 document.addEventListener('mousemove', e => {
   if (document.pointerLockElement !== renderer.domElement) return;
-  player.yaw -= e.movementX * 0.0024;
-  player.pitch = THREE.MathUtils.clamp(player.pitch - e.movementY * 0.0024, -1.35, 1.35);
+  player.yaw -= e.movementX * 0.0023;
+  player.pitch = THREE.MathUtils.clamp(player.pitch - e.movementY * 0.0023, -1.2, 0.9);
 });
+addEventListener('wheel', e => {
+  player.camDist = THREE.MathUtils.clamp(player.camDist + e.deltaY * 0.004, 2.5, 12);
+});
+addEventListener('keydown', e => {
+  if (e.code === 'Tab') { e.preventDefault(); toggleInv(); return; }
+  keys[e.code] = true;
+  if (document.pointerLockElement !== renderer.domElement) return;
+  if (e.code === 'Digit1') setWeapon('sword');
+  if (e.code === 'Digit2') setWeapon('axe');
+  if (e.code === 'Digit3') setWeapon('bow');
+  if (e.code === 'KeyE') ultrahand();
+  if (e.code === 'KeyF') tryFuse();
+  if (e.code === 'KeyT') startRecall();
+  if (e.code === 'KeyG') tryAscend();
+});
+addEventListener('keyup', e => keys[e.code] = false);
+addEventListener('mousedown', e => {
+  if (document.pointerLockElement !== renderer.domElement) return;
+  if (e.button === 0) { held ? tryWeld() : primaryAction(); }
+  if (e.button === 2 && curWeapon === 'bow') player.aiming = true;
+});
+addEventListener('mouseup', e => { if (e.button === 2) player.aiming = false; });
+addEventListener('contextmenu', e => e.preventDefault());
 
-// ---------- HUD ----------
-const heartsEl = document.getElementById('hearts');
-const weaponEl = document.getElementById('weapon');
-const msgEl = document.getElementById('msg');
-let msgTimer = 0;
-function say(t, dur = 2.5) { msgEl.textContent = t; msgTimer = dur; }
-function drawHearts() {
-  heartsEl.textContent = '❤'.repeat(player.hp) + '·'.repeat(player.maxHp - player.hp);
+function toggleInv() {
+  invOpen = !invOpen;
+  document.getElementById('inv').style.display = invOpen ? 'block' : 'none';
+  if (invOpen) drawInv();
 }
-drawHearts();
 
-// ---------- Épée (vue première personne) + Fuse ----------
-const sword = new THREE.Group();
-{
-  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.9, 0.12),
-    new THREE.MeshStandardMaterial({ color: 0xcfd6dd }));
-  blade.position.y = 0.55;
-  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, 0.16),
-    new THREE.MeshStandardMaterial({ color: 0x8a6b2f }));
-  const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.3, 0.08),
-    new THREE.MeshStandardMaterial({ color: 0x5a4632 }));
-  hilt.position.y = -0.12;
-  sword.add(blade, guard, hilt);
-  sword.position.set(0.35, -0.35, -0.7);
-  sword.rotation.set(-0.3, 0, 0.2);
-  camera.add(sword);
-  scene.add(camera);
+function camDir() {
+  const d = new THREE.Vector3();
+  camera.getWorldDirection(d);
+  return d;
 }
-let swordSwing = 0;
-let fused = null;   // FusableMaterial "virtuel"
-let swordDamage = 4;
 
-// ---------- Ennemis (dummy) ----------
-const enemies = [];
-function addEnemy(x, z) {
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.1, 0.5),
-    new THREE.MeshStandardMaterial({ color: 0xb0483f }));
-  body.position.y = 0.55;
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4),
-    new THREE.MeshStandardMaterial({ color: 0xd9a066 }));
-  head.position.y = 1.35;
-  g.add(body, head);
-  g.position.set(x, 0, z);
-  scene.add(g);
-  enemies.push({ g, hp: 3, dead: false, deadT: 0 });
-}
-addEnemy(-6, -2);
-addEnemy(8, 2);
-
-// ---------- 1. ULTRAHAND : saisie / rotation / soudure ----------
-let held = null;                    // objet tenu
-const gizmo = new THREE.Euler();    // rotations ajoutées pendant la saisie
-let rotating = false;
-
-function tryGrabOrDrop() {
-  if (held) { // lâcher
-    held.vel.set(0, 0, 0);
-    held = null;
-    say('');
-    return;
-  }
-  const o = raycastDynamic(3.5);
-  if (o) {
-    held = rootOf(o);
-    gizmo.set(0, 0, 0);
-    say('Objet saisi — I/K J/L U/O pour pivoter, Clic G pour souder, E pour lâcher');
-  } else {
-    say('Aucun objet à portée');
+// ---------- Combat ----------
+function primaryAction() {
+  const w = weapons[curWeapon];
+  if (curWeapon === 'bow') { if (meleeCd <= 0) { shootArrow(); meleeCd = w.cd; } return; }
+  if (meleeCd > 0) return;
+  meleeCd = w.cd; swingT = 0.3;
+  const dir = camDir(); dir.y = 0; dir.normalize();
+  const dmg = w.dmg + (fused ? fused.bonus : 0);
+  for (const e of enemies) {
+    if (e.dead) continue;
+    const to = e.g.position.clone().setY(player.pos.y).sub(player.pos);
+    if (to.length() < w.range + 0.6 && to.normalize().dot(dir) > 0.35) hitEnemy(e, dmg);
   }
 }
+function hitEnemy(e, dmg) {
+  e.hp -= dmg;
+  if (e.hp <= 0) {
+    e.dead = true; e.deadT = 0;
+    const d = e.drops[Math.floor(Math.random() * e.drops.length)];
+    dropItem(d, e.g.position.x + 0.6, e.g.position.z);
+    if (e.kind === 'boko' && !weapons.axe.own && Math.random() < 0.4) dropItem('axe', e.g.position.x - 0.6, e.g.position.z);
+    say('Ennemi vaincu ! 💥');
+  } else say(`Touché ! PV : ${e.hp}`);
+}
+function hurtPlayer(n) {
+  if (player.hurtCd > 0 || player.ascendAnim) return;
+  player.hp -= n; player.hurtCd = 1.1;
+  flashEl.style.opacity = 1; setTimeout(() => flashEl.style.opacity = 0, 180);
+  updateHud();
+  if (player.hp <= 0) {
+    player.hp = Math.min(3, player.maxHp);
+    player.pos.set(0, heightAt(0, 4), 4);
+    say('Vous vous êtes évanoui... retour au camp.', 4);
+    updateHud();
+  }
+}
 
-function raycastDynamic(maxDist) {
-  const dir = camera.getWorldDirection(new THREE.Vector3());
-  const from = camera.getWorldPosition(new THREE.Vector3());
-  let best = null, bestD = maxDist;
+// ---------- 1. ULTRAHAND ----------
+let held = null, rotating = false;
+const gizmo = new THREE.Euler();
+function ultrahand() {
+  if (held) { held = null; return; }
+  const dir = camDir(), from = camera.position;
+  let best = null, bestD = 4.5;
   for (const o of dynamics) {
-    const to = o.mesh.position.clone().sub(from);
-    const d = to.length();
-    if (d < bestD && to.normalize().dot(dir) > 0.94) { best = o; bestD = d; }
-  }
-  return best;
-}
-
-function tryWeld() {
-  if (!held) return false;
-  const target = raycastDynamic(6);
-  if (!target || rootOf(target) === held) return false;
-
-  // Soudure : l'objet tenu suit désormais la cible (joint rigide simplifié)
-  const root = rootOf(target);
-  held.weldRel = root.mesh.worldToLocal(held.mesh.position.clone());
-  held.weldRelQ = root.mesh.quaternion.clone().invert().multiply(held.mesh.quaternion.clone());
-  held.weldRoot = root;
-  say('Pièces soudées ! 🔨');
-  return true;
-}
-
-// ---------- 2. FUSE : fusion rocher + épée ----------
-function tryFuse() {
-  if (fused) { say('Votre épée est déjà fusionnée !'); return; }
-  const dir = camera.getWorldDirection(new THREE.Vector3());
-  const from = camera.getWorldPosition(new THREE.Vector3());
-  let best = null, bestD = 3;
-  for (const o of dynamics) {
-    if (o.spinning) continue;
     const to = o.mesh.position.clone().sub(from);
     const d = to.length();
     if (d < bestD && to.normalize().dot(dir) > 0.9) { best = o; bestD = d; }
   }
-  if (!best) { say('Aucun objet fusionnable à portée'); return; }
-
-  // Bonus de stats "runtime" + greffe du maillage sur la lame
-  const isWheel = best.half.x > 0.4 && best.half.y > 0.4;
-  swordDamage = isWheel ? 8 : 6;
-  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.14),
-    new THREE.MeshStandardMaterial({ color: isWheel ? 0x5a4632 : 0x8a8f98 }));
-  rock.position.y = 0.85;
-  sword.add(rock);
-  fused = { name: isWheel ? 'Roue' : 'Planche', bonus: swordDamage - 4 };
-
-  // L'objet disparaît de l'environnement
-  scene.remove(best.mesh);
-  dynamics.splice(dynamics.indexOf(best), 1);
-  weaponEl.textContent = `Épée : ${swordDamage} dégâts (+${fused.bonus} — ${fused.name})`;
-  say(`Fusion ! L'épée inflige désormais ${swordDamage} dégâts ⚔`);
+  if (best) { held = rootOf(best); gizmo.set(0, 0, 0); say('Objet saisi — I/K J/L U/O pivoter · Clic G souder · E lâcher'); }
+  else say('Aucun objet à portée');
+}
+function tryWeld() {
+  if (!held) return;
+  const dir = camDir(), from = camera.position;
+  let best = null, bestD = 8;
+  for (const o of dynamics) {
+    if (rootOf(o) === held) continue;
+    const to = o.mesh.position.clone().sub(from);
+    const d = to.length();
+    if (d < bestD && to.normalize().dot(dir) > 0.88) { best = o; bestD = d; }
+  }
+  if (!best) { say('Visez un autre objet pour souder'); return; }
+  const root = rootOf(best);
+  held.weldRel = root.mesh.worldToLocal(held.mesh.position.clone());
+  held.weldRelQ = root.mesh.quaternion.clone().invert().multiply(held.mesh.quaternion.clone());
+  held.weldRoot = root;
+  say('Pièces soudées ! 🔨');
 }
 
-// ---------- 3. RECALL : historique 15 s + rembobinage ----------
-const HIST_DT = 1 / 20, HIST_MAX = 15 * 20; // 20 Hz × 15 s = 300 snapshots
-let rewinding = null; // { t, dur, starts: Map }
+// ---------- 2. FUSE ----------
+function tryFuse() {
+  if (fused) { say('Votre arme est déjà fusionnée !'); return; }
+  if (curWeapon === 'bow') { say('Fuse ne fonctionne que sur les armes de mêlée'); return; }
+  const dir = camDir(), from = camera.position;
+  let best = null, bestD = 3.5;
+  for (const o of dynamics) {
+    const to = o.mesh.position.clone().sub(from);
+    const d = to.length();
+    if (d < bestD && to.normalize().dot(dir) > 0.85) { best = o; bestD = d; }
+  }
+  if (!best) { say('Aucun objet à fusionner à portée'); return; }
+  const isWheel = best.half.x > 0.4 && best.half.y > 0.4 && best.half.z < 0.2;
+  fused = { name: isWheel ? 'Roue' : 'Planche', bonus: isWheel ? 4 : 2 };
+  weaponMeshes.fuseRock.visible = true;
+  scene.remove(best.mesh);
+  dynamics.splice(dynamics.indexOf(best), 1);
+  say(`Fusion ! ${weapons[curWeapon].name} +${fused.bonus} dégâts ⚔`);
+  updateHud();
+}
 
+// ---------- 3. RECALL ----------
+const HIST_DT = 1 / 20, HIST_MAX = 300;
+let rewinding = null;
 function startRecall() {
   const eligible = dynamics.filter(o => o.hist.length > 5);
   if (!eligible.length) { say('Aucun objet à rembobiner'); return; }
-  starts = new Map();
-  for (const o of eligible)
-    starts.set(o, { p: o.mesh.position.clone(), q: o.mesh.quaternion.clone() });
+  const starts = new Map(eligible.map(o => [o, { p: o.mesh.position.clone(), q: o.mesh.quaternion.clone() }]));
   rewinding = { t: 0, dur: 2.5, starts, eligible };
   say('⏪ Rétrospective...');
 }
-let starts = null;
-
 function updateRecall(dt) {
   if (!rewinding) return;
   rewinding.t += dt;
   const p = Math.min(rewinding.t / rewinding.dur, 1);
   for (const o of rewinding.eligible) {
-    const hist = o.hist;
-    // On parcourt l'historique du présent vers le passé (index décroissant)
-    const last = hist.length - 1;
-    const f = p * last;
-    const i1 = Math.max(0, Math.floor(f)), i2 = Math.min(last, i1 + 1);
-    const a = hist[i1], b = hist[i2], t = f - i1;
-    o.mesh.position.lerpVectors(new THREE.Vector3(a.p[0], a.p[1], a.p[2]),
-                                new THREE.Vector3(b.p[0], b.p[1], b.p[2]), t);
-    o.mesh.quaternion.slerpQuaternions(new THREE.Quaternion(...a.q),
-                                       new THREE.Quaternion(...b.q), t);
+    const st = rewinding.starts.get(o), hist = o.hist, last = hist.length - 1;
+    const f = p * last, i1 = Math.max(0, Math.floor(f)), i2 = Math.min(last, i1 + 1), t = f - i1;
+    const lerpP = (a, b) => new THREE.Vector3(a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, a[2]+(b[2]-a[2])*t);
+    o.mesh.position.lerpVectors(st.p, lerpP(hist[i1].p, hist[i2].p), 0.5 + 0.5 * p);
+    o.mesh.quaternion.slerpQuaternions(st.q, new THREE.Quaternion(...hist[i1].q).slerp(new THREE.Quaternion(...hist[i2].q), t), Math.min(1, p * 1.2));
     o.vel.set(0, 0, 0);
   }
   if (p >= 1) {
-    for (const o of rewinding.eligible) o.hist.length = 0; // évite les rebouclages
+    rewinding.eligible.forEach(o => o.hist.length = 0);
     rewinding = null;
     say('Le temps a été rétabli');
   }
 }
 
-// ---------- 4. ASCEND : plafond traversable ----------
+// ---------- 4. ASCEND ----------
 function tryAscend() {
+  const c = window.__cave;
   if (player.ascendAnim) return;
-  // Détection : un "raycast" vertical vers le haut (ici, test AABB simple sur la dalle)
-  const px = player.pos.x, pz = player.pos.z;
-  let found = null;
-  for (const b of staticBoxes) {
-    if (!slab.userData.isSlab || b !== staticBoxes.find(s => s.min.y === 3)) continue;
-    if (px > b.min.x - 0.3 && px < b.max.x + 0.3 && pz > b.min.z - 0.3 && pz < b.max.z + 0.3) found = b;
-  }
-  if (!found) { say('Aucun plafond traversable au-dessus'); return; }
-  const topY = found.max.y;
-  if (player.pos.y > topY - 0.5) { say('Vous êtes déjà au-dessus'); return; }
-  player.ascendAnim = { t: 0, dur: 1.4,
-                        from: player.pos.clone(),
-                        to: new THREE.Vector3(px, topY + 0.05, pz) };
+  const under = Math.abs(player.pos.x - c.x) < 3.6 && Math.abs(player.pos.z - c.z) < 2.8 &&
+                player.pos.y < c.baseY + 3;
+  if (!under) { say('Placez-vous sous la dalle de pierre, puis G'); return; }
+  player.ascendAnim = { t: 0, dur: 1.5, from: player.pos.clone(),
+                        to: new THREE.Vector3(c.x, c.topY, c.z) };
   say('Ascend... 🌋');
 }
 
-// ---------- Attaque à l'épée ----------
-function tryAttack() {
-  if (swordSwing > 0) return;
-  swordSwing = 0.35;
-  const dir = camera.getWorldDirection(new THREE.Vector3());
-  const from = camera.getWorldPosition(new THREE.Vector3());
-  for (const e of enemies) {
-    if (e.dead) continue;
-    const to = e.g.position.clone().setY(from.y).sub(from);
-    if (to.length() < 2.8 && to.normalize().dot(dir) > 0.5) {
-      e.hp -= swordDamage;
-      if (e.hp <= 0) { e.dead = true; e.deadT = 0; say('Ennemi vaincu ! 💥'); }
-      else say(`Touché ! PV ennemi : ${e.hp}`);
-    }
-  }
-}
-
-// ---------- Entrées clés (actions) ----------
-function onKeyPress(code) {
-  if (document.pointerLockElement !== renderer.domElement) return;
-  if (code === 'KeyE') tryGrabOrDrop();
-  else if (code === 'KeyF') tryFuse();
-  else if (code === 'KeyT') startRecall();
-  else if (code === 'KeyG') tryAscend();
-}
-addEventListener('mousedown', e => {
-  if (document.pointerLockElement !== renderer.domElement) return;
-  if (e.button === 0) { held ? tryWeld() : tryAttack(); }
-  if (e.button === 2 && held) rotating = true;
-});
-addEventListener('mouseup', e => { if (e.button === 2) rotating = false; });
-addEventListener('contextmenu', e => e.preventDefault());
-
-// ---------- Boucle principale ----------
-const clock = new THREE.Clock();
-const GRAV = 22;
-
+// ---------- Mise à jour : joueur ----------
 function updatePlayer(dt) {
-  if (player.ascendAnim) { // 4. traversée animée du plafond
+  if (player.ascendAnim) {
     const a = player.ascendAnim;
     a.t += dt;
-    const e = 1 - Math.pow(1 - Math.min(a.t / a.dur, 1), 2); // ease-out
+    const e = 1 - Math.pow(1 - Math.min(a.t / a.dur, 1), 2);
     player.pos.lerpVectors(a.from, a.to, e);
-    if (a.t >= a.dur) { player.ascendAnim = null; player.vel.set(0, 0, 0); }
+    if (a.t >= a.dur) { player.ascendAnim = null; }
     return;
   }
-
   const fwd = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
   const right = new THREE.Vector3(fwd.z, 0, -fwd.x);
-  const spd = (keys['ShiftLeft'] ? 9 : 5.5);
+  const sprint = keys['ShiftLeft'] && player.stamina > 1 && !player.swim;
+  const spd = (sprint ? 9 : 5.2) * (player.swim ? 0.45 : 1) * (player.aiming ? 0.5 : 1);
   const move = new THREE.Vector3();
   if (keys['KeyW']) move.add(fwd);
   if (keys['KeyS']) move.sub(fwd);
   if (keys['KeyD']) move.add(right);
   if (keys['KeyA']) move.sub(right);
-  if (move.lengthSq() > 0) move.normalize().multiplyScalar(spd);
+  const moving = move.lengthSq() > 0;
+  if (moving) move.normalize().multiplyScalar(spd);
 
-  player.vel.x = move.x;
-  player.vel.z = move.z;
-  player.vel.y -= GRAV * dt;
-  if (keys['Space'] && player.grounded) { player.vel.y = 8; player.grounded = false; }
+  player.stamina += (sprint && moving ? -26 : 34) * dt;
+  player.stamina = THREE.MathUtils.clamp(player.stamina, 0, 100);
+  stamEl.style.width = player.stamina + '%';
+  stamEl.style.background = player.stamina < 25 ? '#e05a4a' : '#7ee06a';
 
-  // Déplacement + collisions AABB contre le décor
-  const half = player.half;
-  player.pos.x += player.vel.x * dt;
-  player.pos.z += player.vel.z * dt;
-  resolveStatic('x'); resolveStatic('z');
-  player.pos.y += player.vel.y * dt;
+  player.pos.x += move.x * dt;
+  player.pos.z += move.z * dt;
 
-  player.grounded = false;
-  if (player.pos.y <= 0) { player.pos.y = 0; player.vel.y = 0; player.grounded = true; }
-  for (const b of staticBoxes) {
-    const pmin = { x: player.pos.x - half.x, y: player.pos.y, z: player.pos.z - half.z };
-    const pmax = { x: player.pos.x + half.x, y: player.pos.y + half.y * 2, z: player.pos.z + half.z };
-    if (pmax.x > b.min.x && pmin.x < b.max.x && pmax.z > b.min.z && pmin.z < b.max.z &&
-        pmax.y > b.min.y && pmin.y < b.max.y) {
-      // poser sur le dessus si on vient d'au-dessus
-      if (player.vel.y <= 0 && (pmax.y - player.vel.y * dt) >= b.max.y - 0.01) {
-        player.pos.y = b.max.y; player.vel.y = 0; player.grounded = true;
-      } else { // repousser horizontalement
-        const dx1 = b.max.x - pmin.x, dx2 = pmax.x - b.min.x;
-        const dz1 = b.max.z - pmin.z, dz2 = pmax.z - b.min.z;
-        const m = Math.min(dx1, dx2, dz1, dz2);
-        if (m === dx1) player.pos.x = b.max.x + half.x;
-        else if (m === dx2) player.pos.x = b.min.x - half.x;
-        else if (m === dz1) player.pos.z = b.max.z + half.z;
-        else player.pos.z = b.min.z - half.z;
-      }
-    }
+  // Arbres : répulsion
+  for (const o of obstacles) {
+    const dx = player.pos.x - o.x, dz = player.pos.z - o.z;
+    const d = Math.hypot(dx, dz), min = o.r + 0.45;
+    if (d < min && d > 0.001) { player.pos.x += dx / d * (min - d); player.pos.z += dz / d * (min - d); }
   }
+  player.pos.x = THREE.MathUtils.clamp(player.pos.x, -WORLD/2 + 2, WORLD/2 - 2);
+  player.pos.z = THREE.MathUtils.clamp(player.pos.z, -WORLD/2 + 2, WORLD/2 - 2);
 
-  // Dégâts de contact des ennemis
+  const gY = heightAt(player.pos.x, player.pos.z);
+  player.swim = gY < WATER - 1.1;
+  const floorY = player.swim ? WATER - 1.3 : gY;
+
+  player.vy -= 20 * dt;
+  if (keys['Space'] && player.grounded && !player.swim) { player.vy = 7.5; player.grounded = false; }
+  player.pos.y += player.vy * dt;
+  if (player.pos.y <= floorY) { player.pos.y = floorY; player.vy = 0; player.grounded = true; }
+  else player.grounded = false;
+
+  // Dégâts de contact
   player.hurtCd = Math.max(0, player.hurtCd - dt);
   for (const e of enemies) {
     if (e.dead || player.hurtCd > 0) continue;
-    if (e.g.position.distanceTo(new THREE.Vector3(player.pos.x, 0, player.pos.z)) < 1.3) {
-      player.hp--; player.hurtCd = 1.2; drawHearts();
-      if (player.hp <= 0) { player.hp = player.maxHp; player.pos.set(0, 0, 14); drawHearts(); say('Vous êtes tombé... réapparition !'); }
-    }
-  }
-}
-function resolveStatic(axis) { // repousse le joueur hors des AABB (mouvement horizontal)
-  const half = player.half;
-  for (const b of staticBoxes) {
-    const pmin = { x: player.pos.x - half.x, y: player.pos.y + 0.1, z: player.pos.z - half.z };
-    const pmax = { x: player.pos.x + half.x, y: player.pos.y + half.y * 2, z: player.pos.z + half.z };
-    if (pmax.x > b.min.x && pmin.x < b.max.x && pmax.z > b.min.z && pmin.z < b.max.z &&
-        pmax.y > b.min.y && pmin.y < b.max.y) {
-      if (axis === 'x') player.pos.x += (player.vel.x > 0 ? b.min.x - pmax.x : b.max.x - pmin.x);
-      else player.pos.z += (player.vel.z > 0 ? b.min.z - pmax.z : b.max.z - pmin.z);
-    }
+    if (e.g.position.distanceTo(player.pos) < (e.kind === 'chuchu' ? 1.1 : 1.4)) hurtPlayer(1);
   }
 }
 
+// ---------- Mise à jour : dynamiques + Recall history ----------
 function updateDynamics(dt) {
   for (const o of dynamics) {
     if (o === held) {
-      // Objet tenu : suit la caméra, lissé, + rotations du gizmo 3 axes
-      if (rotating) {
+      if (rotating || keys['KeyI'] || keys['KeyK'] || keys['KeyJ'] || keys['KeyL'] || keys['KeyU'] || keys['KeyO']) {
         if (keys['KeyI']) gizmo.x -= dt * 1.8;
         if (keys['KeyK']) gizmo.x += dt * 1.8;
         if (keys['KeyJ']) gizmo.y += dt * 1.8;
@@ -493,30 +759,22 @@ function updateDynamics(dt) {
         if (keys['KeyU']) gizmo.z += dt * 1.8;
         if (keys['KeyO']) gizmo.z -= dt * 1.8;
       }
-      const target = camera.getWorldPosition(new THREE.Vector3())
-        .add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(3));
+      const target = camera.position.clone().add(camDir().multiplyScalar(3.2));
       o.mesh.position.lerp(target, Math.min(1, dt * 10));
       const yawQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, player.yaw, 0));
-      o.mesh.quaternion.slerp(yawQ.multiply(new THREE.Quaternion().setFromEuler(gizmo)),
-                              Math.min(1, dt * 10));
-      o.vel.set(0, 0, 0);
+      o.mesh.quaternion.slerp(yawQ.multiply(new THREE.Quaternion().setFromEuler(gizmo)), Math.min(1, dt * 10));
     } else if (!rewinding) {
-      // Physique simple : gravité + sol (y = 0)
-      o.vel.y -= GRAV * dt;
+      o.vel.y -= 18 * dt;
       o.mesh.position.addScaledVector(o.vel, dt);
-      if (o.mesh.position.y - o.half.y < 0) {
-        o.mesh.position.y = o.half.y;
-        o.vel.set(0, 0, 0);
-      }
-      if (o.spinning) o.mesh.children[1] && (o.mesh.children[1].rotation.x += dt * 6);
+      const floor = heightAt(o.mesh.position.x, o.mesh.position.z) + o.half.y;
+      if (o.mesh.position.y < floor) { o.mesh.position.y = floor; o.vel.set(0, 0, 0); }
+      if (o.spinning && o.mesh.children[1]) o.mesh.children[1].rotation.x += dt * 6;
     }
-    // Suivi de soudure : l'objet soudé colle à sa racine
     if (o.weldRoot && !rewinding && o !== held) {
       const r = o.weldRoot.mesh;
       o.mesh.position.copy(r.localToWorld(o.weldRel.clone()));
       o.mesh.quaternion.copy(r.quaternion.clone().multiply(o.weldRelQ));
     }
-    // 3. Historique Recall (20 Hz, 15 s max)
     if (!rewinding && o !== held) {
       o.histAcc += dt;
       if (o.histAcc >= HIST_DT) {
@@ -529,38 +787,181 @@ function updateDynamics(dt) {
   }
 }
 
-function updateEnemies(dt) {
+// ---------- Mise à jour : ennemis ----------
+function updateEnemies(dt, t) {
   for (const e of enemies) {
-    if (e.dead) { e.deadT += dt; e.g.rotation.z = Math.min(Math.PI / 2, e.deadT * 3); continue; }
-    const to = new THREE.Vector3(player.pos.x - e.g.position.x, 0, player.pos.z - e.g.position.z);
-    if (to.length() < 16 && to.length() > 1.1) {
+    if (e.dead) {
+      e.deadT += dt;
+      e.g.rotation.z = Math.min(Math.PI / 2, e.deadT * 3);
+      if (e.deadT > 4) { scene.remove(e.g); enemies.splice(enemies.indexOf(e), 1); }
+      continue;
+    }
+    const to = player.pos.clone().sub(e.g.position); to.y = 0;
+    const dist = to.length();
+    const aggro = e.kind === 'boko' ? 15 : 10;
+    if (dist < aggro) {
+      e.state = 'chase';
       to.normalize();
-      e.g.position.addScaledVector(to, 2 * dt);
+      const spd = e.kind === 'boko' ? 3.6 : 2.4;
+      e.g.position.addScaledVector(to, spd * dt);
       e.g.rotation.y = Math.atan2(to.x, to.z);
+      // Attaque
+      e.atkCd -= dt;
+      if (dist < 1.8 && e.atkCd <= 0) {
+        e.atkCd = e.kind === 'boko' ? 1.5 : 1.2;
+        hurtPlayer(e.kind === 'boko' ? 1 : 1);
+      }
+    } else {
+      e.state = 'wander';
+      e.wanderT -= dt;
+      if (e.wanderT <= 0) {
+        e.wanderT = 3 + Math.random() * 4;
+        const a = Math.random() * Math.PI * 2;
+        e.target.set(e.g.position.x + Math.cos(a) * 8, 0, e.g.position.z + Math.sin(a) * 8);
+      }
+      const tw = e.target.clone().sub(e.g.position); tw.y = 0;
+      if (tw.length() > 1) {
+        tw.normalize();
+        e.g.position.addScaledVector(tw, 1.2 * dt);
+        e.g.rotation.y = Math.atan2(tw.x, tw.z);
+      }
+    }
+    // Suivi du terrain + animations
+    e.g.position.y = heightAt(e.g.position.x, e.g.position.z);
+    if (e.kind === 'chuchu') e.g.children[0].scale.y = 1 + Math.sin(t * 6) * 0.18;
+    else if (e.state === 'chase') e.g.children[0].rotation.z = Math.sin(t * 10) * 0.12;
+  }
+}
+
+// ---------- Mise à jour : items, flèches, sanctuaires ----------
+function updateItems(dt, t) {
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i];
+    it.mesh.rotation.y += dt * 2;
+    it.mesh.position.y = it.baseY + Math.sin(t * 2 + i) * 0.12;
+    if (it.mesh.position.distanceTo(player.pos.clone().add(new THREE.Vector3(0, 0.8, 0))) < 1.5) {
+      if (it.type === 'apple') {
+        inv.apple++;
+        if (player.hp < player.maxHp) { player.hp = Math.min(player.maxHp, player.hp + 1); say('🍎 +1 cœur'); }
+      }
+      else if (it.type === 'arrow') { inv.arrow += 5; say('+5 flèches'); }
+      else if (it.type === 'gem') { inv.gem++; say('💎 +1 gemme'); }
+      else if (it.type === 'wood') inv.wood++;
+      else if (it.type === 'axe' || it.type === 'bow') {
+        weapons[it.type].own = true;
+        say(`Nouvelle arme : ${weapons[it.type].name} ! (touche ${it.type === 'axe' ? 2 : 3})`, 3.5);
+      }
+      scene.remove(it.mesh);
+      items.splice(i, 1);
+      updateHud();
+      if (invOpen) drawInv();
+    }
+  }
+}
+function updateArrows(dt) {
+  for (let i = arrows.length - 1; i >= 0; i--) {
+    const a = arrows[i];
+    a.life -= dt;
+    a.vel.y -= 11 * dt;
+    a.mesh.position.addScaledVector(a.vel, dt);
+    a.mesh.lookAt(a.mesh.position.clone().add(a.vel));
+    let hit = false;
+    for (const e of enemies) {
+      if (!e.dead && a.mesh.position.distanceTo(e.g.position.clone().add(new THREE.Vector3(0, 1, 0))) < 0.95) {
+        hitEnemy(e, weapons.bow.dmg);
+        hit = true; break;
+      }
+    }
+    if (hit || a.life <= 0 || a.mesh.position.y < heightAt(a.mesh.position.x, a.mesh.position.z)) {
+      scene.remove(a.mesh); arrows.splice(i, 1);
+    }
+  }
+}
+function updateShrines(dt, t) {
+  for (const s of shrines) {
+    s.gem.rotation.y += dt;
+    if (!s.done && s.g.position.distanceTo(player.pos) < 3.5) {
+      s.done = true;
+      s.gem.material.color.set(0x4fd0ff);
+      s.gem.material.emissive.set(0x2080ff);
+      s.light.color.set(0x4fd0ff);
+      s.light.intensity = 3;
+      player.maxHp++;
+      player.hp = player.maxHp;
+      say(`✨ Sanctuaire activé ! Cœur supplémentaire (${shrines.filter(x => x.done).length}/3 sanctuaires)`, 4);
+      updateHud();
     }
   }
 }
 
-let lastT = 0;
+// ---------- Cycle jour/nuit ----------
+const dayColors = { day: new THREE.Color(0x87c5eb), dusk: new THREE.Color(0xe8946a), night: new THREE.Color(0x0a1030) };
+function updateDayNight(t) {
+  const cycle = (t % 240) / 240;              // 4 min
+  const sunAngle = cycle * Math.PI * 2 - Math.PI / 2;
+  const sunH = Math.sin(sunAngle + Math.PI / 2);
+  sun.position.set(Math.cos(sunAngle) * 80, Math.max(sunH, 0.05) * 80 + 10, 40);
+  const c = new THREE.Color();
+  if (sunH > 0.25) c.copy(dayColors.day);
+  else if (sunH > -0.1) c.lerpColors(dayColors.dusk, dayColors.day, (sunH + 0.1) / 0.35);
+  else c.lerpColors(dayColors.night, dayColors.dusk, Math.min(1, (sunH + 0.5) / 0.4));
+  scene.background = c;
+  scene.fog = scene.fog || new THREE.Fog(0x000000, 60, 200);
+  scene.fog.color = c;
+  sun.intensity = Math.max(0.15, sunH) * 1.5;
+  hemi.intensity = 0.25 + Math.max(0, sunH) * 0.6;
+}
+
+// ---------- Boucle principale ----------
+const clock = new THREE.Clock();
+let animT = 0;
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05);
+  animT += dt;
   const t = clock.elapsedTime;
 
   updatePlayer(dt);
   updateDynamics(dt);
   updateRecall(dt);
-  updateEnemies(dt);
+  updateEnemies(dt, animT);
+  updateItems(dt, animT);
+  updateArrows(dt);
+  updateShrines(dt, animT);
+  updateDayNight(t);
 
-  // Animation d'épée
-  if (swordSwing > 0) { swordSwing -= dt; sword.rotation.x = -0.3 - Math.sin((0.35 - swordSwing) * 9) * 1.2; }
-  else sword.rotation.x = -0.3;
+  meleeCd = Math.max(0, meleeCd - dt);
+  if (swingT > 0) {
+    swingT -= dt;
+    weaponMeshes[curWeapon] && (weaponMeshes[curWeapon].rotation.x = -0.4 - Math.sin((0.3 - swingT) * 10) * 1.4);
+  } else if (weaponMeshes[curWeapon]) weaponMeshes[curWeapon].rotation.x = -0.4;
 
-  // Caméra première personne
-  camera.position.set(player.pos.x, player.pos.y + 1.5, player.pos.z);
-  camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
+  // Héros : position + animation de marche
+  hero.position.copy(player.pos);
+  const heroFwd = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+  const mv = (keys['KeyW'] || keys['KeyS'] || keys['KeyA'] || keys['KeyD']);
+  if (mv) hero.rotation.y = player.yaw;
+  const walk = mv && player.grounded ? Math.sin(animT * 11) * 0.55 : 0;
+  legL.rotation.x = walk; legR.rotation.x = -walk;
+  armR.rotation.x = -walk * 0.7;
+  hero.position.y += player.swim ? -0.5 : 0;
+  hero.visible = player.camDist > 2.8 || !player.aiming;
+
+  // Caméra 3e personne (épaule en visée)
+  const dist = player.aiming ? 2.6 : player.camDist;
+  const camTarget = player.pos.clone().add(new THREE.Vector3(0, 1.7, 0));
+  const off = new THREE.Vector3(
+    Math.sin(player.yaw) * Math.cos(player.pitch),
+    -Math.sin(player.pitch) + 0.25,
+    Math.cos(player.yaw) * Math.cos(player.pitch)
+  ).multiplyScalar(dist);
+  if (player.aiming) off.add(new THREE.Vector3(Math.cos(player.yaw) * 0.7, 0.15, -Math.sin(player.yaw) * 0.7));
+  camera.position.copy(camTarget).add(off);
+  const minY = heightAt(camera.position.x, camera.position.z) + 0.4;
+  if (camera.position.y < minY) camera.position.y = minY;
+  camera.lookAt(camTarget);
 
   if (msgTimer > 0) { msgTimer -= dt; if (msgTimer <= 0) msgEl.textContent = ''; }
-
+  drawMinimap();
   renderer.render(scene, camera);
 });
 </script>
