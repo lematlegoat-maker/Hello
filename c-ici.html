@@ -85,6 +85,10 @@ import * as THREE from 'three';
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -94,7 +98,14 @@ scene.add(camera);
 const hemi = new THREE.HemisphereLight(0xbfd9ff, 0x3a5f2a, 0.85);
 scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff2d8, 1.5);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -45; sun.shadow.camera.right = 45;
+sun.shadow.camera.top = 45; sun.shadow.camera.bottom = -45;
+sun.shadow.camera.far = 250;
+sun.shadow.bias = -0.0005;
 scene.add(sun);
+scene.add(sun.target);
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
@@ -143,15 +154,37 @@ SPOTS.forEach(s => s.h *= THREE.MathUtils.smoothstep(Math.hypot(s.x, s.z), 6, 26
   }
   g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   g.computeVertexNormals();
-  scene.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true })));
+  const groundMesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true }));
+  groundMesh.receiveShadow = true;
+  scene.add(groundMesh);
 }
-// Eau
-{
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(WORLD, WORLD),
-    new THREE.MeshStandardMaterial({ color: 0x2f6fd0, transparent: true, opacity: 0.75 }));
-  water.rotation.x = -Math.PI / 2;
-  water.position.y = WATER;
-  scene.add(water);
+// Eau (vagues animées)
+const water = new THREE.Mesh(new THREE.PlaneGeometry(WORLD, WORLD, 40, 40),
+  new THREE.MeshStandardMaterial({ color: 0x2f6fd0, transparent: true, opacity: 0.78 }));
+water.rotation.x = -Math.PI / 2;
+water.position.y = WATER;
+water.receiveShadow = true;
+scene.add(water);
+
+// Nuages
+const cloudTex = (() => {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 128;
+  const ctx = cv.getContext('2d');
+  const grd = ctx.createRadialGradient(64, 64, 8, 64, 64, 62);
+  grd.addColorStop(0, 'rgba(255,255,255,.95)');
+  grd.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = grd;
+  ctx.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(cv);
+})();
+const clouds = [];
+for (let i = 0; i < 14; i++) {
+  const c = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, transparent: true, opacity: 0.7 }));
+  c.scale.setScalar(18 + Math.random() * 22);
+  c.position.set((Math.random() - 0.5) * 220, 32 + Math.random() * 18, (Math.random() - 0.5) * 220);
+  scene.add(c);
+  clouds.push(c);
 }
 
 // ---------- Obstacles (arbres) + décor ----------
@@ -179,6 +212,7 @@ function placeOnTerrain(m, x, z, sink = 0) { m.position.set(x, heightAt(x, z) - 
     placeOnTerrain(g, x, z, 0.1);
     const sc = 0.8 + Math.random() * 0.7;
     g.scale.setScalar(sc);
+    g.traverse(m => m.castShadow = true);
     scene.add(g);
     obstacles.push({ x, z, r: 0.45 * sc });
     n++;
@@ -189,6 +223,7 @@ function placeOnTerrain(m, x, z, sink = 0) { m.position.set(x, heightAt(x, z) - 
     const x = (Math.random() - 0.5) * (WORLD - 16), z = (Math.random() - 0.5) * (WORLD - 16);
     if (heightAt(x, z) < WATER + 0.3) continue;
     const r = new THREE.Mesh(new THREE.DodecahedronGeometry(0.5 + Math.random()), rockMat);
+    r.castShadow = true;
     placeOnTerrain(r, x, z, 0.2);
     scene.add(r);
   }
@@ -323,6 +358,7 @@ const legR = legL.clone(); legR.position.x = 0.15;
 const armR = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.5, 0.18), skin);
 armR.position.set(0.38, 0.95, 0);
 hero.add(body, head, hair, legL, legR, armR);
+hero.traverse(m => m.castShadow = true);
 scene.add(hero);
 
 // ---------- Armes ----------
@@ -434,6 +470,7 @@ function addBokoblin(x, z) {
     new THREE.MeshStandardMaterial({ color: 0x6b4a2b }));
   club.position.set(0.45, 1.0, 0.2);
   g.add(bodyM, headM, hornL, hornR, club);
+  g.traverse(m => m.castShadow = true);
   g.position.set(x, heightAt(x, z), z);
   scene.add(g);
   enemies.push({ g, kind: 'boko', hp: 3, state: 'wander', target: new THREE.Vector3(x, 0, z),
@@ -444,6 +481,7 @@ function addChuchu(x, z) {
   const m = new THREE.Mesh(new THREE.SphereGeometry(0.5, 14, 12),
     new THREE.MeshStandardMaterial({ color: 0x5fb8e8, transparent: true, opacity: 0.85 }));
   m.position.y = 0.5;
+  m.castShadow = true;
   g.add(m);
   g.position.set(x, heightAt(x, z), z);
   scene.add(g);
@@ -528,11 +566,58 @@ function drawMinimap() {
   mm.beginPath(); mm.arc((player.pos.x+half)*sc, (player.pos.z+half)*sc, 3.4, 0, 7); mm.fill();
 }
 
+// ---------- Audio procédural (WebAudio : aucun fichier son) ----------
+let AC = null, rainGain = null;
+function initAudio() {
+  if (AC) return;
+  AC = new (window.AudioContext || window.webkitAudioContext)();
+  const master = AC.createGain();
+  master.gain.value = 0.5;
+  master.connect(AC.destination);
+  const buf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  window.__noiseBuf = buf;
+  const wind = AC.createBufferSource(); wind.buffer = buf; wind.loop = true;
+  const wf = AC.createBiquadFilter(); wf.type = 'lowpass'; wf.frequency.value = 400;
+  const wg = AC.createGain(); wg.gain.value = 0.04;
+  wind.connect(wf); wf.connect(wg); wg.connect(master);
+  wind.start();
+  const rainSrc = AC.createBufferSource(); rainSrc.buffer = buf; rainSrc.loop = true;
+  const rf = AC.createBiquadFilter(); rf.type = 'highpass'; rf.frequency.value = 1500;
+  rainGain = AC.createGain(); rainGain.gain.value = 0;
+  rainSrc.connect(rf); rf.connect(rainGain); rainGain.connect(master);
+  rainSrc.start();
+}
+function sfx(type) {
+  if (!AC) return;
+  const t = AC.currentTime;
+  if (type === 'pickup') {
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(660, t);
+    o.frequency.exponentialRampToValueAtTime(1320, t + 0.12);
+    g.gain.setValueAtTime(0.15, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+    o.connect(g); g.connect(AC.destination);
+    o.start(t); o.stop(t + 0.25);
+    return;
+  }
+  const src = AC.createBufferSource(); src.buffer = window.__noiseBuf;
+  const f = AC.createBiquadFilter(), g = AC.createGain();
+  src.connect(f); f.connect(g); g.connect(AC.destination);
+  if (type === 'swing') { f.type = 'bandpass'; f.frequency.value = 900; g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.15); src.start(t); src.stop(t + 0.15); }
+  else if (type === 'hit') { f.type = 'lowpass'; f.frequency.value = 250; g.gain.setValueAtTime(0.5, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.2); src.start(t); src.stop(t + 0.2); }
+  else if (type === 'thunder') { f.type = 'lowpass'; f.frequency.value = 120; g.gain.setValueAtTime(0.8, t); g.gain.exponentialRampToValueAtTime(0.001, t + 1.2); src.start(t); src.stop(t + 1.2); }
+  else if (type === 'step') { f.type = 'lowpass'; f.frequency.value = 300; g.gain.setValueAtTime(0.07, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.08); src.start(t); src.stop(t + 0.08); }
+}
+
 // ---------- Entrées ----------
 const keys = {};
 const overlay = document.getElementById('overlay');
-overlay.addEventListener('click', () => renderer.domElement.requestPointerLock());
+overlay.addEventListener('click', () => { initAudio(); renderer.domElement.requestPointerLock(); });
 renderer.domElement.addEventListener('click', () => {
+  initAudio();
   if (document.pointerLockElement !== renderer.domElement) renderer.domElement.requestPointerLock();
 });
 document.addEventListener('pointerlockchange', () => {
@@ -586,7 +671,7 @@ function primaryAction() {
   const w = weapons[curWeapon];
   if (curWeapon === 'bow') { if (meleeCd <= 0) { shootArrow(); meleeCd = w.cd; } return; }
   if (meleeCd > 0) return;
-  meleeCd = w.cd; swingT = 0.3;
+  meleeCd = w.cd; swingT = 0.3; sfx('swing');
   const dir = camDir(); dir.y = 0; dir.normalize();
   const dmg = w.dmg + (fused ? fused.bonus : 0);
   for (const e of enemies) {
@@ -597,6 +682,7 @@ function primaryAction() {
 }
 function hitEnemy(e, dmg) {
   e.hp -= dmg;
+  sfx('hit');
   if (e.hp <= 0) {
     e.dead = true; e.deadT = 0;
     const d = e.drops[Math.floor(Math.random() * e.drops.length)];
@@ -871,6 +957,7 @@ function updateItems(dt, t) {
     it.mesh.rotation.y += dt * 2;
     it.mesh.position.y = it.baseY + Math.sin(t * 2 + i) * 0.12;
     if (it.mesh.position.distanceTo(player.pos.clone().add(new THREE.Vector3(0, 0.8, 0))) < 1.5) {
+      sfx('pickup');
       if (it.type === 'apple') {
         inv.apple++;
         if (player.hp < player.maxHp) { player.hp = Math.min(player.maxHp, player.hp + 1); say('🍎 +1 cœur'); }
@@ -931,7 +1018,8 @@ function updateDayNight(t) {
   const cycle = (t % 240) / 240;              // 4 min
   const sunAngle = cycle * Math.PI * 2 - Math.PI / 2;
   const sunH = Math.sin(sunAngle + Math.PI / 2);
-  sun.position.set(Math.cos(sunAngle) * 80, Math.max(sunH, 0.05) * 80 + 10, 40);
+  sun.position.set(player.pos.x + Math.cos(sunAngle) * 80, Math.max(sunH, 0.05) * 80 + 10, player.pos.z + 40);
+  sun.target.position.copy(player.pos);
   const c = new THREE.Color();
   if (sunH > 0.25) c.copy(dayColors.day);
   else if (sunH > -0.1) c.lerpColors(dayColors.dusk, dayColors.day, (sunH + 0.1) / 0.35);
@@ -1019,6 +1107,7 @@ function updateWeather(dt) {
       bolt.position.set(sx, heightAt(sx, sz) + 25, sz);
       scene.add(bolt);
       bolts.push({ m: bolt, life: 0.25 });
+      sfx('thunder');
       if (d < 3) { hurtPlayer(2); say('⚡ Foudroyé !', 2); }
       else if (d < 6 && curWeapon !== 'bow') { hurtPlayer(2); say("⚡ La foudre a frappé votre arme métallique ! Lâchez-la ou prenez l'arc.", 3.5); }
     }
@@ -1028,6 +1117,7 @@ function updateWeather(dt) {
     bolts[i].m.material.opacity = Math.max(0, bolts[i].life * 4);
     if (bolts[i].life <= 0) { scene.remove(bolts[i].m); bolts.splice(i, 1); }
   }
+  if (rainGain) rainGain.gain.value = weather.state === 'rain' ? 0.12 : weather.state === 'storm' ? 0.18 : 0;
 }
 
 // ---------- Température & tenues ----------
@@ -1217,7 +1307,7 @@ function updatePuzzles(dt) {
 
 // ---------- Boucle principale ----------
 const clock = new THREE.Clock();
-let animT = 0;
+let animT = 0, stepAcc = 0;
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05);
   animT += dt;
@@ -1236,6 +1326,15 @@ renderer.setAnimationLoop(() => {
   updatePuzzles(dt);
   updateTemperature(dt);
 
+  // Ambiance : eau qui ondule, nuages qui dérivent
+  {
+    const wp = water.geometry.attributes.position;
+    for (let i = 0; i < wp.count; i++)
+      wp.setZ(i, Math.sin(animT * 1.5 + wp.getX(i) * 0.15) * 0.08 + Math.cos(animT + wp.getY(i) * 0.1) * 0.06);
+    wp.needsUpdate = true;
+  }
+  clouds.forEach((c, i) => { c.position.x += dt * (1 + (i % 3)); if (c.position.x > 130) c.position.x = -130; });
+
   meleeCd = Math.max(0, meleeCd - dt);
   if (swingT > 0) {
     swingT -= dt;
@@ -1250,7 +1349,11 @@ renderer.setAnimationLoop(() => {
   const walk = mv && player.grounded ? Math.sin(animT * 11) * 0.55 : 0;
   legL.rotation.x = walk; legR.rotation.x = -walk;
   armR.rotation.x = -walk * 0.7;
-  hero.position.y += player.swim ? -0.5 : 0;
+  hero.position.y += (player.swim ? -0.5 : 0) + Math.abs(walk) * 0.08;
+  if (mv && player.grounded && !player.swim) {
+    stepAcc += dt * (keys['ShiftLeft'] ? 2.4 : 1.6);
+    if (stepAcc > 1) { stepAcc = 0; sfx('step'); }
+  }
   hero.visible = player.camDist > 2.8 || !player.aiming;
 
   // Caméra 3e personne (épaule en visée)
@@ -1262,7 +1365,8 @@ renderer.setAnimationLoop(() => {
     Math.cos(player.yaw) * Math.cos(player.pitch)
   ).multiplyScalar(dist);
   if (player.aiming) off.add(new THREE.Vector3(Math.cos(player.yaw) * 0.7, 0.15, -Math.sin(player.yaw) * 0.7));
-  camera.position.copy(camTarget).add(off);
+  const desired = camTarget.clone().add(off);
+  camera.position.lerp(desired, Math.min(1, dt * 10));
   const minY = heightAt(camera.position.x, camera.position.z) + 0.4;
   if (camera.position.y < minY) camera.position.y = minY;
   camera.lookAt(camTarget);
