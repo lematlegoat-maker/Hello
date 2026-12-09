@@ -37,6 +37,8 @@
 <div id="hud">
   <div id="hearts"></div>
   <div id="weapon"></div>
+  <div id="weather" style="position:fixed;top:12px;left:50%;transform:translateX(-50%);font-size:22px;">☀️</div>
+  <div id="temp" style="position:fixed;top:100px;left:16px;font-size:14px;">🌡️ —</div>
   <div id="stamina"><div></div></div>
   <div id="cross">+</div>
   <canvas id="minimap" width="140" height="140"></canvas>
@@ -45,7 +47,7 @@
   <div id="help">
     ZQSD bouger · Maj courir · Espace saut · Souris caméra · Molette zoom<br>
     <b>Clic G</b> attaquer/tirer · <b>Clic D</b> viser (arc) · <b>1/2/3</b> épée/hache/arc · <b>Tab</b> inventaire<br>
-    <b>E</b> Ultrahand (saisir/souder : clic G) · <b>F</b> Fuse · <b>T</b> Recall · <b>G</b> Ascend (dans la grotte)
+    <b>E</b> Ultrahand / ouvrir coffres · <b>F</b> Fuse · <b>T</b> Recall · <b>G</b> Ascend · <b>X</b> tenue · <b>V</b> cuisiner (au camp)
   </div>
 </div>
 <div id="dmgflash"></div>
@@ -57,9 +59,12 @@
 <div id="overlay">
   <h1>La Légende de C'ici</h1>
   <p><b>Cliquez pour jouer</b> — la souris sera capturée.<br><br>
-     Explorez un monde ouvert : forêts, lacs, montagnes. Activez les <b>3 sanctuaires</b> (▲ orange)<br>
-     pour gagner des cœurs, affrontez <b>Bokoblins</b> et <b>ChuChus</b>, ramassez pommes, gemmes et armes.<br>
-     Utilisez <b>Ultrahand</b>, <b>Fuse</b>, <b>Recall</b> et <b>Ascend</b> comme dans TotK.</p>
+     <b>Le réveil du Roi Démon :</b> sous le château d'Hyrule, Ganondorf s'est éveillé et a brisé
+     la Lame Purificatrice. Sauvé par le bras de Rauru, Link se réveille dans un royaume
+     déchiré par le Cataclysme...<br><br>
+     <b>À faire :</b> 3 sanctuaires de cœurs ❤ · 2 sanctuaires d'énigmes 🔒 (plaque de pression,
+     braseros) · montagne gelée ❄️ et désert brûlant 🥵 (trouvez les tenues dans les coffres !) ·
+     orages ⛈️ où la foudre frappe le métal · le bois prend feu 🔥 · cuisinez au camp (V).</p>
 </div>
 
 <script type="importmap">
@@ -99,7 +104,7 @@ addEventListener('resize', () => {
 
 // ---------- Terrain procédural ----------
 const WORLD = 240, WATER = -2.2;
-const SPOTS = [ {x:0,z:0}, {x:18,z:8}, {x:30,z:-25}, {x:-35,z:18}, {x:-10,z:-42} ]; // zones aplaties
+const SPOTS = [ {x:0,z:0}, {x:18,z:8}, {x:30,z:-25}, {x:-35,z:18}, {x:-10,z:-42}, {x:45,z:35}, {x:-20,z:55} ]; // zones aplaties
 
 function heightAt(x, z) {
   let h = 5.5 * Math.sin(x * 0.021) * Math.cos(z * 0.018)
@@ -233,6 +238,7 @@ const shrines = [];
   const fl = new THREE.PointLight(0xff7a33, 2, 10);
   fl.position.copy(fire.position).add(new THREE.Vector3(0, 0.6, 0));
   scene.add(fl);
+  window.__campFire = { x: fire.position.x, z: fire.position.z };
 }
 
 // ---------- Objets dynamiques (Ultrahand / Recall) ----------
@@ -249,6 +255,20 @@ function addDynamic(kind, x, z) {
       new THREE.MeshStandardMaterial({ color: 0x5a4632 }));
     mesh.rotation.z = Math.PI / 2;
     half = new THREE.Vector3(0.55, 0.55, 0.11);
+  } else if (kind === 'rock') {
+    mesh = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55),
+      new THREE.MeshStandardMaterial({ color: 0x7d828a }));
+    half = new THREE.Vector3(0.5, 0.5, 0.5);
+  } else if (kind === 'torch') {
+    mesh = new THREE.Group();
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.0),
+      new THREE.MeshStandardMaterial({ color: 0x6b4a2b }));
+    stick.position.y = 0.5;
+    const flm = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.35, 6),
+      new THREE.MeshStandardMaterial({ color: 0xffb347, emissive: 0xff7700, emissiveIntensity: 1.5 }));
+    flm.position.y = 1.1;
+    mesh.add(stick, flm);
+    half = new THREE.Vector3(0.15, 0.6, 0.15);
   } else {
     mesh = new THREE.Group();
     const body = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.38, 0.7, 14),
@@ -263,12 +283,13 @@ function addDynamic(kind, x, z) {
   scene.add(mesh);
   dynamics.push({ mesh, half, vel: new THREE.Vector3(), weldRoot: null,
                   weldRel: null, weldRelQ: null, spinning: kind === 'turbine',
-                  hist: [], histAcc: 0 });
+                  kind, burning: false, burnT: 0, flame: null, hist: [], histAcc: 0 });
 }
 [[3,2],[4.4,2.6],[5.8,1.8],[3.6,3.4],[5,3.8],[-2,-3],[-3.4,-2.2],[-2.6,-4.2],[4,-2],[-4,3]]
   .forEach(([x, z], i) => addDynamic(['plank','wheel','plank','turbine','wheel','plank','wheel','plank','turbine','wheel'][i], x, z));
 addDynamic('plank', SPOTS[1].x + 2, SPOTS[1].z + 2);
 addDynamic('wheel', SPOTS[1].x - 2, SPOTS[1].z - 2);
+addDynamic('torch', 2, 7); // flambeau du camp
 
 function rootOf(o) { while (o.weldRoot) o = o.weldRoot; return o; }
 
@@ -533,6 +554,8 @@ addEventListener('keydown', e => {
   if (e.code === 'Digit2') setWeapon('axe');
   if (e.code === 'Digit3') setWeapon('bow');
   if (e.code === 'KeyE') ultrahand();
+  if (e.code === 'KeyX') cycleOutfit();
+  if (e.code === 'KeyV') tryCook();
   if (e.code === 'KeyF') tryFuse();
   if (e.code === 'KeyT') startRecall();
   if (e.code === 'KeyG') tryAscend();
@@ -599,6 +622,14 @@ function hurtPlayer(n) {
 let held = null, rotating = false;
 const gizmo = new THREE.Euler();
 function ultrahand() {
+  // Coffres d'abord (E pour ouvrir)
+  let chest = null, cBestD = 3;
+  for (const c of chests) {
+    if (c.opened) continue;
+    const d = c.g.position.distanceTo(player.pos);
+    if (d < cBestD) { chest = c; cBestD = d; }
+  }
+  if (chest) { openChest(chest); return; }
   if (held) { held = null; return; }
   const dir = camDir(), from = camera.position;
   let best = null, bestD = 4.5;
@@ -912,6 +943,278 @@ function updateDayNight(t) {
   hemi.intensity = 0.25 + Math.max(0, sunH) * 0.6;
 }
 
+// ================================================================
+// MÉTÉO · TEMPÉRATURE · FEU · COFFRES · ÉNIGMES · CUISINE
+// ================================================================
+const fireMat = new THREE.MeshStandardMaterial({ color: 0xffb347, emissive: 0xff6a00, emissiveIntensity: 1.6 });
+
+// Flammes du monde (réchauffent, enflamment le bois)
+const flames = [];
+flames.push({ x: window.__campFire.x, z: window.__campFire.z, y: heightAt(window.__campFire.x, window.__campFire.z) + 0.4 });
+[[-45,-20],[10,-60],[60,0],[-70,40],[25,60],[-5,-30]].forEach(([x, z]) => {
+  const y0 = heightAt(x, z);
+  const b = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 0.8, 10), puzzleMatSafe());
+  b.position.set(x, y0 + 0.4, z);
+  scene.add(b);
+  const fl = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.6, 6), fireMat);
+  fl.position.set(x, y0 + 1.1, z);
+  scene.add(fl);
+  const li = new THREE.PointLight(0xff8c3a, 1.5, 10);
+  li.position.set(x, y0 + 1.5, z);
+  scene.add(li);
+  flames.push({ x, z, y: y0 + 1.1 });
+});
+function puzzleMatSafe() { return new THREE.MeshStandardMaterial({ color: 0x555a63 }); }
+
+// ---------- Météo : pluie et orages ----------
+const weatherEl = document.getElementById('weather');
+const weather = { state: 'clear', timer: 40, strikeCd: 8 };
+const rainGeo = new THREE.BufferGeometry();
+{
+  const pts = new Float32Array(600 * 3);
+  for (let i = 0; i < 600; i++) {
+    pts[i*3] = (Math.random() - 0.5) * 60;
+    pts[i*3+1] = Math.random() * 28;
+    pts[i*3+2] = (Math.random() - 0.5) * 60;
+  }
+  rainGeo.setAttribute('position', new THREE.BufferAttribute(pts, 3));
+}
+const rain = new THREE.Points(rainGeo,
+  new THREE.PointsMaterial({ color: 0x9db8d8, size: 0.14, transparent: true, opacity: 0.7 }));
+rain.visible = false;
+scene.add(rain);
+const bolts = [];
+function setWeather(s) {
+  weather.state = s;
+  rain.visible = s !== 'clear';
+  weatherEl.textContent = s === 'clear' ? '☀️' : s === 'rain' ? '🌧️' : '⛈️';
+  if (s === 'rain') say("🌧️ Il pleut — le feu s'éteint dehors...", 3.5);
+  if (s === 'storm') say('⛈️ Orage ! La foudre frappe les armes métalliques !', 4);
+}
+function updateWeather(dt) {
+  weather.timer -= dt;
+  if (weather.timer <= 0) {
+    if (weather.state === 'clear') { setWeather(Math.random() < 0.55 ? 'rain' : 'clear'); weather.timer = 30 + Math.random() * 30; }
+    else if (weather.state === 'rain') { setWeather(Math.random() < 0.5 ? 'storm' : 'clear'); weather.timer = 25 + Math.random() * 25; }
+    else { setWeather('clear'); weather.timer = 40 + Math.random() * 30; }
+  }
+  if (rain.visible) {
+    const p = rainGeo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      let y = p.getY(i) - 28 * dt;
+      if (y < 0) y = 24 + Math.random() * 5;
+      p.setY(i, y);
+    }
+    p.needsUpdate = true;
+    rain.position.set(player.pos.x, heightAt(player.pos.x, player.pos.z), player.pos.z);
+  }
+  if (weather.state === 'storm') {
+    weather.strikeCd -= dt;
+    if (weather.strikeCd <= 0) {
+      weather.strikeCd = 5 + Math.random() * 7;
+      const a = Math.random() * Math.PI * 2, d = Math.random() * 18;
+      const sx = player.pos.x + Math.cos(a) * d, sz = player.pos.z + Math.sin(a) * d;
+      const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.5, 50, 6),
+        new THREE.MeshStandardMaterial({ color: 0xffffcc, emissive: 0xffffaa, emissiveIntensity: 3, transparent: true }));
+      bolt.position.set(sx, heightAt(sx, sz) + 25, sz);
+      scene.add(bolt);
+      bolts.push({ m: bolt, life: 0.25 });
+      if (d < 3) { hurtPlayer(2); say('⚡ Foudroyé !', 2); }
+      else if (d < 6 && curWeapon !== 'bow') { hurtPlayer(2); say("⚡ La foudre a frappé votre arme métallique ! Lâchez-la ou prenez l'arc.", 3.5); }
+    }
+  }
+  for (let i = bolts.length - 1; i >= 0; i--) {
+    bolts[i].life -= dt;
+    bolts[i].m.material.opacity = Math.max(0, bolts[i].life * 4);
+    if (bolts[i].life <= 0) { scene.remove(bolts[i].m); bolts.splice(i, 1); }
+  }
+}
+
+// ---------- Température & tenues ----------
+const tempEl = document.getElementById('temp');
+const outfits = ['Tunique', 'Duveteuse', 'Sablons'];
+const outfitOwned = [true, false, false];
+let curOutfit = 0, tempTimer = 0;
+function cycleOutfit() {
+  do { curOutfit = (curOutfit + 1) % outfits.length; } while (!outfitOwned[curOutfit]);
+  say('Tenue : ' + outfits[curOutfit]);
+}
+function updateTemperature(dt) {
+  const cold = player.pos.z < -75 || player.pos.y > 8;
+  const hot = player.pos.x < -85;
+  let label = '🌡️ —';
+  const nearFlame = flames.some(f => Math.hypot(f.x - player.pos.x, f.z - player.pos.z) < 4.5);
+  if (cold) {
+    label = '❄️ Glacial';
+    if (outfits[curOutfit] !== 'Duveteuse' && !nearFlame) {
+      tempTimer += dt;
+      if (tempTimer > 4) { tempTimer = 0; hurtPlayer(1); say('Vous gèlez ! Feu ou tenue duveteuse requis ❄️', 2.5); }
+    } else tempTimer = 0;
+  } else if (hot) {
+    label = '🥵 Canicule';
+    if (outfits[curOutfit] !== 'Sablons') {
+      tempTimer += dt;
+      if (tempTimer > 4) { tempTimer = 0; hurtPlayer(1); say('Il fait trop chaud ! Cherchez la tenue des sablons 🥵', 2.5); }
+    } else tempTimer = 0;
+  } else tempTimer = 0;
+  tempEl.textContent = label;
+}
+
+// ---------- Physique du feu : le bois s'enflamme, l'eau éteint ----------
+function updateFire(dt) {
+  for (const o of dynamics) {
+    const p = o.mesh.position;
+    const inWater = p.y - o.half.y < WATER + 0.25;
+    if (o.burning) {
+      if (inWater) {
+        o.burning = false;
+        if (o.flame) o.mesh.remove(o.flame);
+        say('Le bois s\'éteint dans l\'eau 💧');
+        continue;
+      }
+      o.burnT += dt;
+      if (o.burnT > 6) {
+        if (o === held) held = null;
+        scene.remove(o.mesh);
+        const idx = dynamics.indexOf(o);
+        if (idx >= 0) dynamics.splice(idx, 1);
+        continue;
+      }
+      if (p.distanceTo(player.pos) < 1.7 && player.hurtCd <= 0) { hurtPlayer(1); say('🔥 Brûlant !'); }
+    } else if (!inWater && (o.kind === 'plank' || o.kind === 'torch')) {
+      for (const f of flames) {
+        if (o.kind === 'torch') break; // le flambeau brûle déjà
+        if (Math.hypot(p.x - f.x, p.z - f.z) < 2.2 && Math.abs(p.y - f.y) < 2.5) {
+          o.burning = true; o.burnT = 0;
+          const fl = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.6, 6), fireMat);
+          fl.position.y = 0.4;
+          o.mesh.add(fl);
+          o.flame = fl;
+          say('🔥 Le bois prend feu ! (jetez-le à l\'eau pour l\'éteindre)');
+          break;
+        }
+      }
+    }
+  }
+}
+
+// ---------- Coffres ----------
+const chests = [];
+function addChest(x, z, reward) {
+  const y0 = heightAt(x, z);
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.6, 0.8),
+    new THREE.MeshStandardMaterial({ color: 0x8a5a22 }));
+  base.position.y = 0.3;
+  const lid = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.3, 0.8),
+    new THREE.MeshStandardMaterial({ color: 0xc8a24a }));
+  lid.geometry.translate(0, 0, 0.4);
+  lid.position.set(0, 0.75, -0.4);
+  g.add(base, lid);
+  g.position.set(x, y0, z);
+  scene.add(g);
+  chests.push({ g, lid, reward, opened: false });
+}
+function openChest(c) {
+  c.opened = true;
+  c.lid.rotation.x = -1.5;
+  if (c.reward === 'cold') { outfitOwned[1] = true; curOutfit = 1; say('🎁 Tenue duveteuse ! (X pour changer de tenue) — protège du froid', 4.5); }
+  else if (c.reward === 'hot') { outfitOwned[2] = true; curOutfit = 2; say('🎁 Tenue des sablons ! (X) — protège de la chaleur', 4.5); }
+  else if (c.reward === 'gems') { inv.gem += 3; inv.arrow += 10; say('🎁 3 gemmes et 10 flèches !'); }
+  else if (c.reward === 'heart') { player.maxHp++; player.hp = player.maxHp; say('🎁 Réceptacle de cœur ! Cœurs max : ' + player.maxHp, 4); }
+  updateHud();
+}
+addChest(15, -95, 'cold');   // sommet de la montagne gelée
+addChest(-95, 10, 'hot');    // cœur du désert
+
+// ---------- Cuisine au camp (V) ----------
+function tryCook() {
+  const f = window.__campFire;
+  if (Math.hypot(player.pos.x - f.x, player.pos.z - f.z) > 3.5) { say("Approchez-vous du feu de camp pour cuisiner (V)"); return; }
+  if (inv.apple < 2) { say('Il faut 2 pommes pour cuisiner une broche 🍢'); return; }
+  inv.apple -= 2;
+  player.hp = Math.min(player.maxHp, player.hp + 3);
+  say('🍢 Broche cuite ! +3 cœurs');
+  updateHud();
+}
+
+// ---------- Sanctuaires-énigmes ----------
+const puzzleMat = new THREE.MeshStandardMaterial({ color: 0x555a63 });
+const puzzles = [];
+{
+  // Énigme A — la plaque de pression (déposez le rocher lourd avec Emprise)
+  const s = SPOTS[5], y0 = s.h;
+  const mk = (x, y, z, sx, sy, sz) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), puzzleMat);
+    m.position.set(x, y0 + y, z);
+    scene.add(m);
+    return m;
+  };
+  mk(s.x - 3, 1.25, s.z + 5, 0.6, 2.5, 8);
+  mk(s.x + 3, 1.25, s.z + 5, 0.6, 2.5, 8);
+  mk(s.x, 1.25, s.z + 8.6, 6.6, 2.5, 0.6);
+  const doorA = mk(s.x, 1.25, s.z + 4.6, 5.4, 2.5, 0.35);
+  const plate = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.2, 0.15, 20),
+    new THREE.MeshStandardMaterial({ color: 0xd4b14a, emissive: 0x6a4a00, emissiveIntensity: 0.4 }));
+  plate.position.set(s.x, y0 + 0.08, s.z);
+  scene.add(plate);
+  addChest(s.x, s.z + 7, 'gems');
+  addDynamic('rock', s.x - 5, s.z - 3);
+  addDynamic('rock', s.x + 5, s.z - 2);
+  puzzles.push({ type: 'plate', plate: { x: s.x, z: s.z }, door: doorA, doorY: y0 + 1.25, open: false, done: false });
+}
+{
+  // Énigme B — les braseros (portez le flambeau avec Emprise pour allumer les 3)
+  const s = SPOTS[6], y0 = s.h;
+  const mk = (x, y, z, sx, sy, sz) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), puzzleMat);
+    m.position.set(x, y0 + y, z);
+    scene.add(m);
+    return m;
+  };
+  mk(s.x - 3, 1.25, s.z + 5, 0.6, 2.5, 8);
+  mk(s.x + 3, 1.25, s.z + 5, 0.6, 2.5, 8);
+  mk(s.x, 1.25, s.z + 8.6, 6.6, 2.5, 0.6);
+  const doorB = mk(s.x, 1.25, s.z + 4.6, 5.4, 2.5, 0.35);
+  const braziers = [];
+  [[-2.5, 1], [0, 2], [2.5, 1]].forEach(([dx, dz]) => {
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 0.8, 10), puzzleMat);
+    b.position.set(s.x + dx, y0 + 0.4, s.z + dz);
+    scene.add(b);
+    const fl = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.6, 6), fireMat);
+    fl.position.set(s.x + dx, y0 + 1.1, s.z + dz);
+    fl.visible = false;
+    scene.add(fl);
+    braziers.push({ x: s.x + dx, z: s.z + dz, y: y0 + 1.1, flame: fl, lit: false });
+  });
+  addChest(s.x, s.z + 7, 'heart');
+  addDynamic('torch', s.x - 6, s.z);
+  puzzles.push({ type: 'torches', braziers, door: doorB, doorY: y0 + 1.25, open: false, done: false });
+}
+function updatePuzzles(dt) {
+  for (const p of puzzles) {
+    if (p.open && p.door.position.y < p.doorY + 2.3) p.door.position.y += dt * 1.8;
+    if (p.done) continue;
+    if (p.type === 'plate') {
+      const on = dynamics.some(o => o.kind === 'rock' &&
+        Math.hypot(o.mesh.position.x - p.plate.x, o.mesh.position.z - p.plate.z) < 1.5);
+      if (on) { p.open = true; p.done = true; say("🔒 Mécanisme activé — la porte s'ouvre !"); }
+    } else {
+      if (held && held.kind === 'torch') {
+        for (const b of p.braziers) {
+          if (!b.lit && Math.hypot(held.mesh.position.x - b.x, held.mesh.position.z - b.z) < 2.2) {
+            b.lit = true;
+            b.flame.visible = true;
+            flames.push({ x: b.x, z: b.z, y: b.y });
+            say(`Brasier allumé (${p.braziers.filter(x => x.lit).length}/3) 🔥`);
+          }
+        }
+        if (p.braziers.every(b => b.lit)) { p.open = true; p.done = true; say('🔒 Tous les brasiers sont allumés !'); }
+      }
+    }
+  }
+}
+
 // ---------- Boucle principale ----------
 const clock = new THREE.Clock();
 let animT = 0;
@@ -928,6 +1231,10 @@ renderer.setAnimationLoop(() => {
   updateArrows(dt);
   updateShrines(dt, animT);
   updateDayNight(t);
+  updateWeather(dt);
+  updateFire(dt);
+  updatePuzzles(dt);
+  updateTemperature(dt);
 
   meleeCd = Math.max(0, meleeCd - dt);
   if (swingT > 0) {
